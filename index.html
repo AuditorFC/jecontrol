@@ -1862,18 +1862,25 @@ function viewParams(){
    Cotizado por autorizar (Administrador de Compras hasta el tope; por encima del tope y toda SA, Gerencia o Superusuario) →
    Autorizado (Compras genera la OC) → Solicitado (espera la llegada) → Completado (se valida lo que llegó).
    Rechazada: al confirmar o al autorizar, siempre con el motivo. Todo queda en la trazabilidad, visible para todos. */
-const P_COLS=["Por confirmar","Pendiente","Cotizado por autorizar","Autorizado","Solicitado","Entrega parcial","Completado","Rechazada"];
+const P_CLOSED="Entregado parcial cerrado";
+const P_COLS=["Por confirmar","Pendiente","Cotizado por autorizar","Autorizado","Solicitado","Entrega parcial","Completado","Rechazada",P_CLOSED];
 const P_NEXT={"Por confirmar":"Pendiente",Pendiente:"Cotizado por autorizar","Cotizado por autorizar":"Autorizado",Autorizado:"Solicitado",Solicitado:"Completado","Entrega parcial":"Completado"};
 const P_WAIT=["Solicitado","Entrega parcial"];
 const P_TYPES={CE:"Compra especial",SA:"Abastecimiento"};
-const P_DONE=["Completado","Rechazada"];
+const P_DONE=["Completado","Rechazada",P_CLOSED];
+/* each product: requested (fixed), authorized (editable by whoever has the turn) and received (sum of the deliveries) */
+const aq=i=>+(i.auth??i.qty)||0;
+const PART_WARN=25,PART_CLOSE=30;
+const partStart=p=>p.partialAt||(p.deliveries||[])[0]?.at||p.moved||p.date;
+// handled in the chosen period: created, moved, received or commented in it
+const pManaged=p=>[p.date,p.moved,p.doneAt,...(p.history||[]).map(h=>h.at),...(p.deliveries||[]).map(d=>d.at)].some(inPer);
 const PR=(o)=>({id:nid("pr"),num:0,items:[],clientOC:"",accepted:true,status:"Por confirmar",value:0,po:"",buyDate:"",eta:"",invBuy:"",arrived:"",needBy:"",history:[],tasks:[],...o});
 const PURCH=[];
-const pTone={"Por confirmar":"y",Pendiente:"y","Cotizado por autorizar":"y",Autorizado:"b",Solicitado:"b","Entrega parcial":"o",Completado:"g",Rechazada:"r"};
+const pTone={"Por confirmar":"y",Pendiente:"y","Cotizado por autorizar":"y",Autorizado:"b",Solicitado:"b","Entrega parcial":"o",Completado:"g",Rechazada:"r",[P_CLOSED]:"o"};
 // quantities can be adjusted by whoever has the request's turn (and Gerencia / Superusuario) until the purchase order is placed
 const canQty=p=>isTop(S.user)||(p.status==="Por confirmar"&&canConfirm())||(["Pendiente","Autorizado"].includes(p.status)&&canBuy())||(p.status==="Cotizado por autorizar"&&canAuthorize(p));
 // what is still missing after partial deliveries
-const pMissing=p=>p.items.map((i,k)=>({i,f:(+i.qty||0)-(+(p.recv||[])[k]||0)})).filter(x=>x.f>0);
+const pMissing=p=>p.items.map((i,k)=>({i,f:aq(i)-(+(p.recv||[])[k]||0)})).filter(x=>x.f>0);
 const FIRE='<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2c1 3.5-1.5 5-2.5 7.2C8.6 11 9.2 13 10.5 13.6 9.8 11.4 11 10 12.4 9c-.2 2.5 1.9 3.6 1.9 6.1A3.3 3.3 0 0 1 11 18.4c3.6 1.2 7-1.2 7-5.1 0-4.6-3.8-6.6-6-11.3zM6.3 11.6C5.4 13 5 14.4 5 15.6 5 19.1 8 22 12 22c-3-.9-4.6-3.6-3.7-6.8-1.4-.6-2.1-2-2-3.6z"/></svg>';
 const nextNum=a=>Math.max(0,...a.map(x=>x.num||0))+1;
 const fmtS=s=>s?fmtD(s).replace(" "+TODAY.getFullYear(),""):"—";
@@ -1911,42 +1918,44 @@ function pNotify(subject,who){if(typeof outlookNotice==="function")outlookNotice
 function purchActs(){return PURCH.filter(p=>(p.status==="Por confirmar"&&canConfirm())||(p.status==="Cotizado por autorizar"&&canAuthorize(p))||(!isTop(S.user)&&S.user.mods.includes("cmp")&&["Pendiente","Autorizado"].includes(p.status)))}
 const purchBadge=()=>purchActs().length;
 function purchCard(p){const late=pLate(p),due=pDue(p),ot=onTime(p);
-  const part=p.status==="Entrega parcial";
+  const part=p.status==="Entrega parcial"||p.status===P_CLOSED,daysP=p.status==="Entrega parcial"?daysBetween(partStart(p),TODAY_ISO):null;
   return `<button class="deal pcard ${late?"late":""} ${part?"partial":""}" data-drag="po" data-act="open-purch" data-id="${p.id}">
-   ${part?`<span class="flag part">Con entrega parcial</span>`:""}
+   ${part?`<span class="flag part">${p.status===P_CLOSED?"Cerrada con entrega parcial":"Con entrega parcial"}</span>`:""}${daysP!=null&&daysP>=PART_WARN?`<span class="flag warn">Se cierra el ${fmtS(addDays(partStart(p),PART_CLOSE))}</span>`:""}
    <span class="row" style="justify-content:space-between;gap:6px;flex-wrap:nowrap"><strong>#${p.num} · ${esc(p.client)}</strong><span class="pill ${p.type==="CE"?"o":"n"}">${p.type}</span></span>
    ${late?`<span class="flag warn">${FIRE} ${part?"Falta mercancía":p.status==="Solicitado"?"No ha llegado":"Venció el tiempo"}</span>`:""}
-   <span class="muted" style="font-size:12px">${esc(p.items.slice(0,3).map((i,k)=>part?`${(p.recv||[])[k]||0} de ${i.qty} ${i.unit} ${i.desc}`:`${i.qty} ${i.unit} ${i.desc}`).join(" · "))}${p.items.length>3?` <strong>+${p.items.length-3} producto(s) más</strong>`:""}</span>
+   <span class="muted" style="font-size:12px">${esc(p.items.slice(0,3).map((i,k)=>part?`${(p.recv||[])[k]||0} de ${aq(i)} ${i.unit} ${i.desc}`:`${aq(i)} ${i.unit} ${i.desc}`).join(" · "))}${p.items.length>3?` <strong>+${p.items.length-3} producto(s) más</strong>`:""}</span>
    <span class="muted" style="font-size:12px">${esc(p.branch||"Sucursal por definir")} · ${esc(userById(p.seller).name)}</span>
    ${p.value?`<span class="val">${cop(p.value)}</span>`:""}${p.po?`<span class="muted" style="font-size:12px">OC: <strong>${esc(p.po)}</strong></span>`:""}
    <span class="row" style="justify-content:space-between;gap:6px"><span class="muted num" style="font-size:12px">Se necesita ${fmtS(p.needBy)}</span>${due?`<span class="pill ${late?"r":"n"}">${P_WAIT.includes(p.status)?"Llega":"Vence"} ${fmtS(due)}</span>`:p.status==="Completado"&&ot!=null?`<span class="pill ${ot?"g":"r"}">${ot?"A tiempo":"Tarde"}</span>`:""}</span></button>`}
 /* the board works like the CRM pipeline: one column per state; Completado and Rechazadas show the chosen period */
+// "board": everything still open plus what was finished in the period; "mgmt": only what was handled in the period
+const pShown=p=>S.pTab==="mgmt"?pManaged(p):(!P_DONE.includes(p.status)||inPer(p.doneAt)||inPer(p.date));
 function pBoard(){
-  const cols=P_COLS;
-  const col=s=>PURCH.filter(p=>p.status===s&&(!P_DONE.includes(s)||inPer(p.doneAt))).sort((a,b)=>a.num-b.num);
-  return `<p class="example-note" style="margin:0">Arrastra una tarjeta a la siguiente columna o ábrela para gestionarla. En rojo con ${FIRE}, las que pasaron el tiempo de su estado (se ajusta en Parametrización).</p>
-  <div class="kanban pboard">${cols.map(s=>{const ds=col(s);return `<div class="col ${s==="Rechazada"?"rej-col":s==="Entrega parcial"?"part-col":""}" data-pcol="${s}"><div class="col-h"><span>${s==="Rechazada"?"Rechazadas":s}</span><span class="muted">${ds.length}${P_DONE.includes(s)?" · en el periodo":""}</span></div>${ds.map(purchCard).join("")}</div>`}).join("")}</div>`;
+  const cols=P_COLS,mg=S.pTab==="mgmt";
+  const col=s=>PURCH.filter(p=>p.status===s&&(mg?pManaged(p):!P_DONE.includes(s)||inPer(p.doneAt))).sort((a,b)=>a.num-b.num);
+  return `<p class="example-note" style="margin:0">${mg?"Solo las solicitudes que tuvieron movimiento en el periodo elegido (creadas, movidas, recibidas o con novedades).":"Todo lo pendiente por completar, sin importar la fecha, más lo terminado en el periodo."} Arrastra una tarjeta a la siguiente columna o ábrela para gestionarla. En rojo con ${FIRE}, las que pasaron el tiempo de su estado (se ajusta en Parametrización).</p>
+  <div class="kanban pboard">${cols.map(s=>{const ds=col(s);return `<div class="col ${s==="Rechazada"?"rej-col":s==="Entrega parcial"||s===P_CLOSED?"part-col":""}" data-pcol="${s}"><div class="col-h"><span>${s==="Rechazada"?"Rechazadas":s}</span><span class="muted">${ds.length}${!mg&&P_DONE.includes(s)?" · en el periodo":""}</span></div>${ds.map(purchCard).join("")}</div>`}).join("")}</div>`;
 }
 function pList(){
   const q=(S.pq||"").toLowerCase();
-  const list=PURCH.filter(p=>inPer(p.date)&&(S.pf==="all"||p.status===S.pf||p.type===S.pf||(S.pf==="late"&&pLate(p)))&&(!q||[p.client,p.clientOC,p.po,p.invBuy,userById(p.seller).name,...p.items.map(i=>i.desc+" "+i.code)].join(" ").toLowerCase().includes(q))).sort((a,b)=>b.num-a.num);
+  const list=PURCH.filter(p=>pShown(p)&&(S.pf==="all"||p.status===S.pf||p.type===S.pf||(S.pf==="late"&&pLate(p)))&&(!q||[p.client,p.clientOC,p.po,p.invBuy,userById(p.seller).name,...p.items.map(i=>i.desc+" "+i.code)].join(" ").toLowerCase().includes(q))).sort((a,b)=>b.num-a.num);
   return `<div class="row"><input id="pq" type="search" value="${esc(S.pq||"")}" data-act="pq" placeholder="Buscar por cliente, producto, OC, factura o quien lo solicita" class="btn" style="flex:1;min-width:220px;max-width:460px">
     <div class="seg">${[["all","Todas"],["late","Vencidas"],...P_COLS.map(s=>[s,s==="Rechazada"?"Rechazadas":s]),["CE","CE"],["SA","SA"]].map(([k,l])=>`<button class="${S.pf===k?"on":""}" data-act="pf" data-k="${k}">${l}</button>`).join("")}</div></div>
    <div class="card scroll-x"><table><thead><tr><th>#</th><th>Creada</th><th>Se necesita</th><th>Tipo</th><th>Cliente solicitante</th><th>Sucursal</th><th>Quien lo solicita</th><th>Productos</th><th>Valor compra</th><th>Orden de compra</th><th>Llegada</th><th>Factura compra</th><th>Estado</th></tr></thead><tbody>
    ${list.map(p=>{const ot=onTime(p);return `<tr><td class="num"><button class="btn sm" data-act="open-purch" data-id="${p.id}" style="border:0;padding:0;background:none;font-weight:700">#${p.num}</button></td><td class="num">${fmtTS(p.createdAt,p.date)}</td><td class="num">${fmtS(p.needBy)}</td><td><span class="pill ${p.type==="CE"?"o":"n"}">${p.type}</span></td>
-     <td>${esc(p.client)}</td><td>${esc(p.branch||"Por definir")}</td><td>${esc(userById(p.seller).name)}</td><td>${esc(p.items.map(i=>`${i.qty} ${i.unit} ${i.desc}`).join("; "))}</td><td class="num">${p.value?cop(p.value):"—"}</td>
+     <td>${esc(p.client)}</td><td>${esc(p.branch||"Por definir")}</td><td>${esc(userById(p.seller).name)}</td><td>${esc(p.items.map(i=>`${aq(i)} ${i.unit} ${i.desc}`).join("; "))}</td><td class="num">${p.value?cop(p.value):"—"}</td>
      <td>${esc(p.po||"—")}</td><td class="num">${p.arrived?`${fmtS(p.arrived)} <span class="pill ${ot?"g":"r"}">${ot?"a tiempo":"tarde"}</span>`:p.eta?"Est. "+fmtS(p.eta):"—"}</td><td>${esc(p.invBuy||"—")}</td><td><span class="pill ${pTone[p.status]}">${p.status}</span>${pLate(p)?` <span class="flag warn" style="padding:2px 4px">${FIRE}</span>`:""}</td></tr>`}).join("")}</tbody></table>
-   ${list.length?"":'<div class="empty">No hay solicitudes con esos filtros en el periodo.</div>'}</div>`;
+   ${list.length?"":'<div class="empty">No hay solicitudes con esos filtros.</div>'}</div>`;
 }
 function viewPurch(){
   const open=PURCH.filter(p=>!P_DONE.includes(p.status)),late=open.filter(pLate),done=PURCH.filter(p=>p.status==="Completado"&&inPer(p.doneAt)),ok=done.filter(p=>onTime(p));
-  const tabs=`<div class="seg">${[["board","Tablero"],["list","Solicitudes"]].map(([k,l])=>`<button class="${S.pTab===k?"on":""}" data-act="p-tab" data-k="${k}">${l}</button>`).join("")}</div>`;
+  const tabs=`<div class="seg">${[["board","Tablero"],["list","Solicitudes"],["mgmt","Gestión del mes"]].map(([k,l])=>`<button class="${S.pTab===k?"on":""}" data-act="p-tab" data-k="${k}">${l}</button>`).join("")}</div>`;
   const n=s=>open.filter(p=>p.status===s).length;
-  return `<div class="page-head"><div><div class="eyebrow">Compras · ${perLabel()}</div><h1>${S.pTab==="list"?"Solicitudes de compra":"Tablero de compras"}</h1></div>
+  return `<div class="page-head"><div><div class="eyebrow">Compras · ${perLabel()}</div><h1>${S.pTab==="list"?"Solicitudes de compra":S.pTab==="mgmt"?"Gestión del mes":"Tablero de compras"}</h1></div>
     <div class="row">${tabs}${periodField()}<button class="btn primary" data-act="new" data-k="purch">Nueva solicitud</button></div></div>
   ${purchBadge()?`<div class="lock" style="background:var(--y-bg)"><strong>${purchBadge()} solicitud(es) esperan tu gestión.</strong> Están marcadas en el tablero; ábrelas para confirmar, cotizar, autorizar o pedir.</div>`:""}
   <div class="kpis">${kpi("Por confirmar",n("Por confirmar"),"Esperan al Administrador Comercial o Gerencia")}${kpi("Por autorizar",n("Cotizado por autorizar"),"Cotizadas, esperan autorización")}
-   ${kpi("En gestión de Compras",n("Pendiente")+n("Autorizado")+n("Solicitado"),`${n("Solicitado")} esperando la llegada`)}${kpi("Vencidas",late.length,"Pasaron el tiempo de su estado",late.length?"r":"")}
+   ${kpi("En gestión de Compras",n("Pendiente")+n("Autorizado")+n("Solicitado")+n("Entrega parcial"),`${n("Solicitado")} esperando la llegada · ${n("Entrega parcial")} con entrega parcial`)}${kpi("Vencidas",late.length,"Pasaron el tiempo de su estado",late.length?"r":"")}
    ${kpi("Llegaron a tiempo",done.length?Math.round(ok.length/done.length*100)+"%":"—",`${ok.length} de ${done.length} completadas en el periodo`)}</div>
   ${S.pTab==="list"?pList():pBoard()}`;
 }
@@ -1975,21 +1984,22 @@ function pStep(p){
   if(p.status==="Solicitado")return canBuy()?box(`<strong>Esperando la mercancía</strong>${who(`Llegada estimada: ${fmtD(p.eta)}. Al recibirla escribe lo que llegó de cada producto. Si llega solo una parte, queda en Entrega parcial.`)}<div class="row"><button class="btn primary" data-act="p-go" data-id="${p.id}" data-s="Completado">Registrar llegada</button></div>`,"y-bg")
     :box(who(`Pedida con la OC ${esc(p.po)}. Llegada estimada: ${fmtD(p.eta)}.`));
   if(p.status==="Entrega parcial"){const m=pMissing(p).map(x=>`${x.f} ${x.i.unit} ${x.i.desc}`).join(", ");
-    return canBuy()?box(`<strong>Con entrega parcial</strong>${who(`Falta: ${esc(m)}. Llegada estimada: ${fmtD(p.eta)}.`)}<div class="row"><button class="btn primary" data-act="p-go" data-id="${p.id}" data-s="Completado">Registrar llegada de lo que falta</button><button class="btn" data-act="p-closeout" data-id="${p.id}">Cerrar con lo recibido</button></div>`,"y-bg")
+    const st=partStart(p),cl=addDays(st,PART_CLOSE);
+    return canBuy()?box(`<strong>Con entrega parcial</strong>${who(`Falta: ${esc(m)}. Llegada estimada: ${fmtD(p.eta)}. Primera entrega: ${fmtD(st)}. Si no se completa, el ${fmtD(cl)} pasa sola a “${P_CLOSED}” (el ${fmtD(addDays(st,PART_WARN))} se avisa por correo).`)}<div class="row"><button class="btn primary" data-act="p-go" data-id="${p.id}" data-s="Completado">Registrar llegada de lo que falta</button><button class="btn" data-act="p-closeout" data-id="${p.id}">Cerrar con lo recibido</button></div>`,"y-bg")
       :box(`<strong>Con entrega parcial</strong>${who(`Falta: ${esc(m)}.`)}`)}
   return "";
 }
-function openPurch(id){fixPurch();const p=PURCH.find(x=>x.id===id);if(!p)return closeSheet();const late=pLate(p),due=pDue(p),ot=onTime(p),recv=["Entrega parcial","Completado"].includes(p.status)&&p.recv,eq=canQty(p);
+function openPurch(id){fixPurch();const p=PURCH.find(x=>x.id===id);if(!p)return closeSheet();const late=pLate(p),due=pDue(p),ot=onTime(p),recv=["Solicitado","Entrega parcial","Completado",P_CLOSED].includes(p.status),eq=canQty(p);
   const f=(l,v)=>`<div><div class="eyebrow">${l}</div><div class="num">${v||"—"}</div></div>`;
   sheet(`<div class="sheet-h"><div><div class="eyebrow">Solicitud de compra #${p.num} · ${P_TYPES[p.type]} (${p.type})</div><h2>${esc(p.client)}</h2>
      <div class="muted" style="font-size:13px">${esc(p.branch||"Sucursal por definir")} · Quien lo solicita: ${esc(userById(p.seller).name)}${p.clientOC?" · OC cliente "+esc(p.clientOC):""}</div>
      <div class="muted" style="font-size:13px">Creada el ${fmtTS(p.createdAt,p.date)} · Se necesita el <strong>${fmtD(p.needBy)}</strong></div></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
-   <div class="row" style="gap:8px"><span class="pill ${pTone[p.status]}">${p.status}</span>${p.status==="Entrega parcial"?`<span class="flag part">Con entrega parcial</span>`:""}${late?`<span class="flag warn">${FIRE} ${P_WAIT.includes(p.status)?"No llegó en la fecha estimada":"Venció el tiempo de este estado"}</span>`:due?`<span class="muted" style="font-size:13px">${P_WAIT.includes(p.status)?"Llegada estimada":"Tiempo hasta"}: ${fmtD(due)}</span>`:""}${ot!=null?`<span class="pill ${ot?"g":"r"}">${ot?"Llegó a tiempo":"Llegó tarde"}</span>`:""}</div>
+   <div class="row" style="gap:8px"><span class="pill ${pTone[p.status]}">${p.status}</span>${p.status==="Entrega parcial"?`<span class="flag part">Con entrega parcial</span>`:p.status===P_CLOSED?`<span class="flag part">Cerrada con entrega parcial</span>`:""}${late?`<span class="flag warn">${FIRE} ${P_WAIT.includes(p.status)?"No llegó en la fecha estimada":"Venció el tiempo de este estado"}</span>`:due?`<span class="muted" style="font-size:13px">${P_WAIT.includes(p.status)?"Llegada estimada":"Tiempo hasta"}: ${fmtD(due)}</span>`:""}${ot!=null?`<span class="pill ${ot?"g":"r"}">${ot?"Llegó a tiempo":"Llegó tarde"}</span>`:""}</div>
    ${p.status==="Rechazada"?`<div class="lock" style="background:var(--r-bg)"><strong>Rechazada</strong> · ${esc(p.rejReason||"")}</div>`:""}
    ${!p.needBy&&!P_DONE.includes(p.status)?`<div class="lock" style="background:var(--y-bg);font-size:13px">Esta solicitud no tiene la fecha en que se necesita.${canEditP(p)?` <button class="btn sm" data-act="pr-edit" data-id="${p.id}">Agregar la fecha</button>`:""}</div>`:""}
    ${pStep(p)}
-   <div class="scroll-x"><table><thead><tr><th>Código</th><th>Descripción</th><th>Unidad</th><th>Cantidad</th>${recv?"<th>Llegó</th>":""}</tr></thead><tbody>${p.items.map((i,k)=>{const r=recv?(+p.recv[k]||0):null;return `<tr><td>${esc(i.code||"—")}</td><td>${esc(i.desc)}</td><td>${esc(i.unit)}</td><td class="num">${eq?`<input id="pq-${k}" type="number" min="0" value="${i.qty}" data-act="p-qty" data-id="${p.id}" data-k="${k}" style="width:84px" aria-label="Cantidad de ${esc(i.desc)}">`:i.qty}</td>${recv?`<td class="num" ${r!==+i.qty?'style="color:var(--r);font-weight:700"':""}>${r}</td>`:""}</tr>`}).join("")}</tbody></table></div>
-   ${eq?'<div class="muted" style="font-size:12px;margin-top:-6px">Puedes ajustar las cantidades: cada cambio queda en la trazabilidad en rojo.</div>':""}
+   <div class="scroll-x"><table><thead><tr><th>Código</th><th>Descripción</th><th>Unidad</th><th>Solicitada</th><th>Autorizada</th><th>Recibida</th></tr></thead><tbody>${p.items.map((i,k)=>{const a=aq(i),r=+(p.recv||[])[k]||0,full=r>=a;return `<tr><td>${esc(i.code||"—")}</td><td>${esc(i.desc)}</td><td>${esc(i.unit)}</td><td class="num">${i.qty}</td><td class="num">${eq?`<input id="pq-${k}" type="number" min="0" value="${a}" data-act="p-qty" data-id="${p.id}" data-k="${k}" style="width:84px" aria-label="Cantidad autorizada de ${esc(i.desc)}">`:`<span ${a!==+i.qty?'style="color:var(--r);font-weight:700"':""}>${a}</span>`}</td><td class="num">${recv?`<span style="font-weight:700;color:var(--${full?"g":r?"accent":"r"})">${r}</span>`:'<span class="muted">—</span>'}</td></tr>`}).join("")}</tbody></table></div>
+   ${eq?'<div class="muted" style="font-size:12px;margin-top:-6px">La cantidad solicitada queda fija. Puedes ajustar la autorizada: cada cambio queda en la trazabilidad en rojo.</div>':""}
    ${(p.deliveries||[]).length?`<div><div class="eyebrow" style="margin-bottom:6px">Entregas recibidas · ${p.deliveries.length}</div>${p.deliveries.map((d,n)=>`<div class="task" style="grid-template-columns:1fr auto"><div><div class="tt">${n+1}. ${fmtD(d.date)} · factura ${esc(d.inv)}</div><div class="muted" style="font-size:12px">${esc(p.items.map((i,k)=>d.qty[k]?`${d.qty[k]} ${i.unit} ${i.desc}`:"").filter(Boolean).join(", "))} · ${esc(userById(d.by).name)}</div></div><span class="num">${d.value?cop(d.value):"—"}</span></div>`).join("")}</div>`:""}
    <div class="grid2" style="font-size:14px">${f("Valor compra",p.value?cop(p.value):"")}${f("Orden de compra",esc(p.po))}${f("Fecha de compra",p.buyDate&&fmtD(p.buyDate))}${f("Fecha estimada de llegada",p.eta&&fmtD(p.eta))}${f("Factura de compra",esc(p.invBuy))}${f("Fecha de llegada",p.arrived&&fmtD(p.arrived))}${p.invValue!=null&&p.invValue!==p.value?f("Valor facturado",`<span style="color:var(--r);font-weight:700">${cop(p.invValue)}</span>`):""}</div>
    <div class="lock" style="background:var(--surface-2);font-size:13px">${p.accepted?"✓ Quien la solicitó aceptó la responsabilidad de esta compra al crearla.":"Sin aceptación de responsabilidad."}</div>
@@ -2002,6 +2012,7 @@ function openPurch(id){fixPurch();const p=PURCH.find(x=>x.id===id);if(!p)return 
 function movePurch(p,s){
   if(!p||p.status===s)return false;
   const stop=(t,focus)=>{toast(t);if(focus){openPurch(p.id);document.getElementById(focus)?.focus()}return false};
+  if(s===P_CLOSED){if(p.status==="Entrega parcial"&&canBuy()){askCloseout(p);return false}return stop(p.status==="Entrega parcial"?"La cierra el equipo de Compras o Gerencia":"Solo se cierra así una solicitud con entrega parcial")}
   if(s==="Rechazada"){if((p.status==="Por confirmar"&&canConfirm())||(p.status==="Cotizado por autorizar"&&canAuthorize(p))){askReject(p);return false}return stop("Solo quien confirma o autoriza puede rechazar la solicitud en este estado")}
   // arrivals: from Solicitado or Entrega parcial, dropping on Entrega parcial or Completado opens the arrival form
   if((s==="Entrega parcial"||s==="Completado")&&P_WAIT.includes(p.status)){if(!canBuy())return stop("La recibe el equipo de Compras");openReceive(p);return false}
@@ -2030,11 +2041,12 @@ function askReject(p){
 }
 /* arrivals: each delivery has its own invoice, date and quantities; until everything ordered arrives the request stays in "Entrega parcial" */
 function openReceive(p){const prev=p.recv||p.items.map(()=>0),first=!(p.deliveries||[]).length,paid=(p.deliveries||[]).reduce((a,d)=>a+(+d.value||0),0);
+  const head=`<th>Producto</th><th>Solicitada</th><th>Autorizada</th>${first?"":"<th>Ya llegó</th>"}<th>Llega ahora</th>`;
   sheet(`<div class="sheet-h"><div><div class="eyebrow">Registrar llegada${first?"":" de lo que falta"} · solicitud #${p.num} · OC ${esc(p.po)}</div><h2>${esc(p.client)}</h2><div class="muted" style="font-size:13px">Escribe lo que llegó en esta entrega. Si llega menos de lo pedido, la compra queda en <strong>Entrega parcial</strong> hasta que llegue el resto.</div></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
    <form id="f" data-k="p-recv" data-id="${p.id}" style="display:grid;gap:12px">
     <div class="grid2"><div class="field"><label for="rc-inv">Factura de compra de esta entrega *</label><input id="rc-inv" required></div><div class="field"><label for="rc-date">Fecha de llegada *</label><input id="rc-date" type="date" value="${TODAY_ISO}" required></div>
      <div class="field"><label for="rc-val">Valor facturado en esta entrega (COP)</label><input id="rc-val" type="number" min="0" step="1000" value="${Math.max(0,(+p.value||0)-paid)||""}"></div></div>
-    <div class="scroll-x"><table class="count-t"><thead><tr><th>Producto</th><th>Pedido</th>${first?"":"<th>Ya llegó</th>"}<th>Llega ahora</th></tr></thead><tbody>${p.items.map((i,k)=>`<tr><td>${esc(i.code?i.code+" · ":"")}${esc(i.desc)}</td><td class="num">${i.qty} ${esc(i.unit)}</td>${first?"":`<td class="num">${+prev[k]||0}</td>`}<td><input id="rc-q${k}" type="number" min="0" value="${Math.max(0,(+i.qty||0)-(+prev[k]||0))}" style="width:90px" aria-label="Llega ahora de ${esc(i.desc)}"></td></tr>`).join("")}</tbody></table></div>
+    <div class="scroll-x"><table class="count-t"><thead><tr>${head}</tr></thead><tbody>${p.items.map((i,k)=>`<tr><td>${esc(i.code?i.code+" · ":"")}${esc(i.desc)}</td><td class="num">${i.qty} ${esc(i.unit)}</td><td class="num">${aq(i)} ${esc(i.unit)}</td>${first?"":`<td class="num">${+prev[k]||0}</td>`}<td><input id="rc-q${k}" type="number" min="0" value="${Math.max(0,aq(i)-(+prev[k]||0))}" style="width:90px" aria-label="Llega ahora de ${esc(i.desc)}"></td></tr>`).join("")}</tbody></table></div>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary" type="submit">Registrar llegada</button></div></form>`);
 }
 function receivePurch(f){const p=PURCH.find(x=>x.id===f.dataset.id),g=id=>document.getElementById(id).value.trim();
@@ -2043,9 +2055,9 @@ function receivePurch(f){const p=PURCH.find(x=>x.id===f.dataset.id),g=id=>docume
   (p.deliveries=p.deliveries||[]).push({at:TODAY_ISO,date,inv,qty:now,value:g("rc-val")===""?0:Math.max(0,+g("rc-val")),by:S.user.id});
   p.recv=p.items.map((i,k)=>(+prev[k]||0)+now[k]);p.invBuy=p.deliveries.map(d=>d.inv).join(", ");p.arrived=date;p.invValue=p.deliveries.reduce((a,d)=>a+(+d.value||0),0);
   const got=p.items.map((i,k)=>now[k]?`${now[k]} ${i.unit} ${i.desc}`:"").filter(Boolean).join(", ");
-  p.items.forEach((i,k)=>{if(p.recv[k]>+i.qty)pLog(p,`Novedad en la llegada: ${i.desc} · llegaron ${p.recv[k]-i.qty} ${i.unit} más de lo pedido`,true)});
+  p.items.forEach((i,k)=>{if(p.recv[k]>aq(i))pLog(p,`Novedad en la llegada: ${i.desc} · llegaron ${p.recv[k]-aq(i)} ${i.unit} más de lo autorizado`,true)});
   const miss=pMissing(p);
-  if(miss.length){const txt=`Entrega parcial · factura ${inv} · llegó el ${fmtS(date)}: ${got}. Falta: ${miss.map(x=>`${x.f} ${x.i.unit} ${x.i.desc}`).join(", ")}`;
+  if(miss.length){if(!p.partialAt)p.partialAt=TODAY_ISO;const txt=`Entrega parcial · factura ${inv} · llegó el ${fmtS(date)}: ${got}. Falta: ${miss.map(x=>`${x.f} ${x.i.unit} ${x.i.desc}`).join(", ")}`;
     if(p.status!=="Entrega parcial")setPStatus(p,"Entrega parcial",txt.replace(/^Entrega parcial · /,""),true);else{pLog(p,txt,true);pCloseTasks(p);pTask(p,`Recibir lo que falta de la compra #${p.num} · ${p.client}`,buyers(),"cmp",daysBetween(TODAY_ISO,p.eta))}
     closeSheet();renderApp();toast(`Solicitud #${p.num}: con entrega parcial · faltan ${miss.length} producto(s)`);return}
   if(p.invValue!==+p.value)pLog(p,`Novedad en la llegada: valor facturado ${cop(p.invValue)} frente a ${cop(p.value)} de la orden de compra`,true);
@@ -2054,18 +2066,32 @@ function receivePurch(f){const p=PURCH.find(x=>x.id===f.dataset.id),g=id=>docume
 }
 /* the supplier will not send the rest: close the request with what arrived, with a reason */
 function askCloseout(p){const m=pMissing(p).map(x=>`${x.f} ${x.i.unit} ${x.i.desc}`).join(", ");
-  sheet(`<div class="sheet-h"><div><div class="eyebrow">Cerrar con lo recibido · solicitud #${p.num}</div><h2>${esc(p.client)}</h2><div class="muted" style="font-size:13px">No llegará: ${esc(m)}</div></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
+  sheet(`<div class="sheet-h"><div><div class="eyebrow">Cerrar con lo recibido · solicitud #${p.num} · pasa a “${P_CLOSED}”</div><h2>${esc(p.client)}</h2><div class="muted" style="font-size:13px">No llegará: ${esc(m)}</div></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
    <form id="f" data-k="p-closeout" data-id="${p.id}" style="display:grid;gap:12px"><div class="field"><label for="co-text">¿Por qué se cierra sin recibir todo? *</label><textarea id="co-text" rows="3" required placeholder="Queda como novedad en rojo en la trazabilidad"></textarea></div>
-   <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary" type="submit">Cerrar como Completado</button></div></form>`);
+   <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary" type="submit">Cerrar con entrega parcial</button></div></form>`);
 }
+/* a partial delivery that does not complete: e-mail at PART_WARN days from the first arrival, closed at PART_CLOSE days */
+function partialMates(p){const ids=new Set([p.seller,...(p.deliveries||[]).map(d=>d.by)]);activeTeam().filter(u=>isAdminOf(u,"cmp")).forEach(u=>ids.add(u.id));
+  return [...ids].map(userById).filter(u=>u?.email)}
+async function partialMail(p,closed){const to=partialMates(p);if(!to.length||!READY)return;
+  const m=pMissing(p).map(x=>`- ${x.f} ${x.i.unit} ${x.i.desc}`).join("\n"),cl=fmtD(addDays(partStart(p),PART_CLOSE));
+  const subject=closed?`JE - CONTROL: compra #${p.num} (${p.client}) pasó a ${P_CLOSED}`:`JE - CONTROL: compra #${p.num} (${p.client}) se cerrará el ${cl} con entrega parcial`;
+  const text=`Solicitud de compra #${p.num} · ${p.client}\nOrden de compra: ${p.po||"—"} · Primera entrega: ${fmtD(partStart(p))}\n\n${closed?`Pasó un mes sin completarse y quedó en “${P_CLOSED}”.`:`Lleva ${PART_WARN} días con entrega parcial. Si no llega lo que falta, el ${cl} pasará a “${P_CLOSED}”.`}\n\nFalta:\n${m}\n\nÁbrela en JE - CONTROL: ${location.origin+location.pathname}`;
+  try{await graph("/me/sendMail",{method:"POST",body:JSON.stringify({message:{subject,body:{contentType:"Text",content:text},toRecipients:to.map(u=>({emailAddress:{address:u.email,name:u.name}}))}})})}
+  catch(e){console.warn("Correo de entrega parcial no enviado",e)}}
+async function partialCheck(){if(!READY||!S.user||!canBuy())return;const mails=[];
+  PURCH.filter(p=>p.status==="Entrega parcial").forEach(p=>{const d=daysBetween(partStart(p),TODAY_ISO);
+    if(d>=PART_CLOSE){const m=pMissing(p).map(x=>`${x.f} ${x.i.unit} ${x.i.desc}`).join(", ");setPStatus(p,P_CLOSED,`Cerrada automáticamente: pasó un mes desde la primera entrega (${fmtS(partStart(p))}) sin completarse · no llegó: ${m}`,true);mails.push([p,true])}
+    else if(d>=PART_WARN&&!p.partialWarn){p.partialWarn=TODAY_ISO;pLog(p,`Alerta por correo: se cerrará el ${fmtS(addDays(partStart(p),PART_CLOSE))} si no llega lo que falta`,true);mails.push([p,false])}});
+  if(!mails.length)return;await saveNow();for(const [p,c] of mails)await partialMail(p,c);softRender()}
 /* Compras dashboard: period figures plus everything still open */
 function viewDashCmp(){
-  const rec=PURCH.filter(p=>inPer(p.date)),done=PURCH.filter(p=>p.status==="Completado"&&inPer(p.doneAt)),open=PURCH.filter(p=>!P_DONE.includes(p.status)),rej=PURCH.filter(p=>p.status==="Rechazada"&&inPer(p.doneAt));
+  const rec=PURCH.filter(p=>inPer(p.date)),done=PURCH.filter(p=>p.status==="Completado"&&inPer(p.doneAt)),open=PURCH.filter(p=>!P_DONE.includes(p.status)),rej=PURCH.filter(p=>p.status==="Rechazada"&&inPer(p.doneAt)),cerr=PURCH.filter(p=>p.status===P_CLOSED&&inPer(p.doneAt));
   const avg=done.length?done.reduce((a,p)=>a+pAge(p),0)/done.length:null,ok=done.filter(p=>onTime(p)),nov=done.filter(p=>p.history.some(h=>h.red));
   const bySeller={};rec.forEach(p=>bySeller[p.seller]=(bySeller[p.seller]||0)+1);const maxS=Math.max(1,...Object.values(bySeller));
   const prod={};rec.forEach(p=>p.items.forEach(i=>{const k=i.desc;(prod[k]=prod[k]||{q:0,u:i.unit,n:0}).q+=i.qty;prod[k].n++}));
   return `<div class="page-head"><div><div class="eyebrow">Compras · ${perLabel()}</div><h1>Dashboard de compras</h1></div>${periodField()}</div>
-  <div class="kpis">${kpi("Solicitudes recibidas",rec.length,`${rec.filter(p=>p.type==="CE").length} CE · ${rec.filter(p=>p.type==="SA").length} SA`)}${kpi("Completadas",done.length,`${rej.length} rechazadas en el periodo`)}
+  <div class="kpis">${kpi("Solicitudes recibidas",rec.length,`${rec.filter(p=>p.type==="CE").length} CE · ${rec.filter(p=>p.type==="SA").length} SA`)}${kpi("Completadas",done.length,`${rej.length} rechazadas · ${cerr.length} cerradas con entrega parcial`)}
    ${kpi("Llegaron a tiempo",done.length?Math.round(ok.length/done.length*100)+"%":"—",`${ok.length} de ${done.length} · fecha de llegada frente a la fecha en que se necesitaba`,done.length&&ok.length<done.length?"r":"")}
    ${kpi("Abiertas hoy",open.length,`${open.filter(pLate).length} vencidas`,open.some(pLate)?"r":"")}${kpi("Valor comprado",cop(done.reduce((a,p)=>a+(p.invValue??p.value??0),0)),"Completadas en el periodo")}
    ${kpi("Tiempo promedio",avg==null?"—":avg.toFixed(1)+" días","Desde la solicitud hasta la llegada")}${kpi("Llegadas con novedad",nov.length,"Cantidades o valores distintos a la OC",nov.length?"r":"")}</div>
@@ -2077,8 +2103,8 @@ function viewDashCmp(){
 }
 /* the paper form "Formato de compra manual – Solicitud de abastecimiento", as a form; also used to edit */
 const MAX_ITEMS=25;
-function itemRows(items,n,px,start=0){const r=[...(items||[])];while(r.length<n)r.push({code:"",desc:"",unit:"UN",qty:""});
-  return r.map((i,j)=>{const k=start+j;return `<tr><td><input id="${px}c${k}" value="${esc(i.code||"")}" list="mx-codes" data-mxc="${px}d${k}" style="width:100px" aria-label="Código"></td><td><input id="${px}d${k}" value="${esc(i.desc||i.name||"")}" list="mx-names" data-mxn="${px}c${k}" style="min-width:200px;width:100%" aria-label="Descripción"></td><td><input id="${px}u${k}" value="${esc(i.unit||"UN")}" style="width:70px" aria-label="Unidad"></td><td><input id="${px}q${k}" type="number" min="0" value="${i.qty??""}" style="width:80px" aria-label="Cantidad"></td></tr>`}).join("")}
+function itemRows(items,n,px,start=0,lock=0){const r=[...(items||[])];while(r.length<n)r.push({code:"",desc:"",unit:"UN",qty:""});
+  return r.map((i,j)=>{const k=start+j;if(k<lock)return `<tr data-lock="1"><td><input id="${px}c${k}" value="${esc(i.code||"")}" readonly style="width:100px" aria-label="Código"></td><td><input id="${px}d${k}" value="${esc(i.desc||i.name||"")}" readonly style="min-width:200px;width:100%" aria-label="Descripción"></td><td><input id="${px}u${k}" value="${esc(i.unit||"UN")}" readonly style="width:70px" aria-label="Unidad"></td><td><input id="${px}q${k}" type="number" value="${i.qty??""}" readonly title="La cantidad solicitada no se modifica" style="width:80px;background:var(--surface-2)" aria-label="Cantidad solicitada"></td></tr>`;return `<tr><td><input id="${px}c${k}" value="${esc(i.code||"")}" list="mx-codes" data-mxc="${px}d${k}" style="width:100px" aria-label="Código"></td><td><input id="${px}d${k}" value="${esc(i.desc||i.name||"")}" list="mx-names" data-mxn="${px}c${k}" style="min-width:200px;width:100%" aria-label="Descripción"></td><td><input id="${px}u${k}" value="${esc(i.unit||"UN")}" style="width:70px" aria-label="Unidad"></td><td><input id="${px}q${k}" type="number" min="0" value="${i.qty??""}" style="width:80px" aria-label="Cantidad"></td></tr>`}).join("")}
 // "+ Producto" adds one more row, up to MAX_ITEMS
 const rowAddBtn=px=>`<button type="button" class="btn sm" data-act="row-add" data-px="${px}">+ Producto</button> <span class="muted" style="font-size:12px">Hasta ${MAX_ITEMS} productos.</span>`;
 function readItems(px){const v=id=>(document.getElementById(id)?.value||"").trim();const out=[];for(let k=0;document.getElementById(px+"d"+k);k++){const d=v(px+"d"+k);if(d)out.push({code:v(px+"c"+k),desc:d,unit:v(px+"u"+k)||"UN",qty:+v(px+"q"+k)||0})}return out}
@@ -2089,7 +2115,8 @@ function purchForm(p){
     <div class="field"><label for="f-need">Fecha en que se necesita *</label><input id="f-need" type="date" value="${p?.needBy||""}" ${p?"":`min="${TODAY_ISO}"`}></div>
     <div class="field"><label>Tipo</label><div class="seg"><label><input type="radio" name="ptype" value="CE" ${p?.type!=="SA"?"checked":""}> Compra especial (CE)</label><label><input type="radio" name="ptype" value="SA" ${p?.type==="SA"?"checked":""}> Abastecimiento (SA)</label></div></div>
     <div class="field"><label>Fecha y hora de la solicitud</label><div class="muted" style="font-size:14px;padding:8px 0">${p?fmtTS(p.createdAt,p.date):"Se registra automáticamente al enviarla"}</div></div></div>
-   <div class="field"><label>Productos *</label><div class="scroll-x"><table class="count-t"><thead><tr><th>Código</th><th>Descripción</th><th>Unidad</th><th>Cantidad</th></tr></thead><tbody id="pi-body">${itemRows(p?.items,Math.min(MAX_ITEMS,Math.max(4,(p?.items||[]).length+1)),"pi-")}</tbody></table></div>
+   <div class="field"><label>Productos *</label><div class="scroll-x"><table class="count-t"><thead><tr><th>Código</th><th>Descripción</th><th>Unidad</th><th>Cantidad</th></tr></thead><tbody id="pi-body">${itemRows(p?.items,Math.min(MAX_ITEMS,Math.max(4,(p?.items||[]).length+1)),"pi-",0,p?(p.items||[]).length:0)}</tbody></table></div>
+    ${p?'<span class="muted" style="font-size:12px">Los productos ya solicitados y sus cantidades quedan fijos; la cantidad autorizada se ajusta en la solicitud.</span>':""}
     <div>${rowAddBtn("pi-")}</div>
     <span class="muted" style="font-size:12px">Al escribir aparecen sugerencias de la Matriz de productos.</span></div>
    <div class="field"><label for="f-oc">Orden de compra del cliente</label><input id="f-oc" value="${esc(p?.clientOC||"")}" placeholder="Ej.: OC 807664"></div>
@@ -2107,6 +2134,7 @@ function submitPurch(f){const v=id=>(document.getElementById(id)?.value||"").tri
   if(edit){const ch=[];const lbl={client:"cliente",branch:"sucursal",seller:"quien lo solicita",needBy:"fecha en que se necesita",type:"tipo",clientOC:"OC del cliente"};
     Object.keys(lbl).forEach(k=>{if(String(edit[k]??"")!==String(data[k]??""))ch.push(`${lbl[k]}: ${k==="seller"?userById(edit[k]).name+" → "+userById(data[k]).name:k==="needBy"?fmtS(edit[k])+" → "+fmtS(data[k]):(edit[k]||"—")+" → "+(data[k]||"—")}`)});
     const it=x=>x.map(i=>`${i.qty} ${i.unit} ${i.desc}`).join(", ");if(it(edit.items)!==it(items))ch.push(`productos: ${it(edit.items)} → ${it(items)}`);
+    data.items=items.map((i,k)=>{const o=edit.items[k];return o&&o.desc===i.desc?{...i,qty:o.qty,...(o.auth!=null?{auth:o.auth}:{})}:i});
     Object.assign(edit,data);pLog(edit,ch.length?"Editó la solicitud · "+ch.join(" · "):"Revisó la solicitud sin cambios");closeSheet();renderApp();openPurch(edit.id);toast("Solicitud actualizada");return}
   if(!document.getElementById("f-accept").checked)return toast("Quien solicita debe aceptar la responsabilidad");
   if(document.getElementById("f-prod")?.checked){data.branch=prodStore();return toProduction(data)}
@@ -2528,6 +2556,7 @@ document.addEventListener("click",ev=>{
    case"p-del":{const p=PURCH.find(x=>x.id===el.dataset.id);if(!isTop(S.user)||!confirm(`¿Eliminar la solicitud #${p.num} de ${p.client}? No se puede deshacer.`))break;
      pCloseTasks(p);TASKS.splice(0,TASKS.length,...TASKS.filter(t=>!(p.tasks||[]).includes(t.id)));PURCH.splice(PURCH.indexOf(p),1);closeSheet();renderApp();toast(`Solicitud #${p.num} eliminada`);break}
    case"row-add":{const px=el.dataset.px,tb=document.getElementById(px+"body");if(!tb)break;const n=tb.rows.length;if(n>=MAX_ITEMS)return toast(`Máximo ${MAX_ITEMS} productos por solicitud`);tb.insertAdjacentHTML("beforeend",itemRows([],1,px,n));document.getElementById(px+"d"+n)?.focus();break}
+   case"dash-pdf":dashPdf(el);break;
    case"p-closeout":{const p=PURCH.find(x=>x.id===el.dataset.id);if(!canBuy())return toast("La cierra el equipo de Compras o Gerencia");askCloseout(p);break}
    case"p-nov":{const p=PURCH.find(x=>x.id===el.dataset.id),t=document.getElementById("p-nov").value.trim();if(!t)return toast("Escribe la novedad");pLog(p,"Novedad: "+t);openPurch(p.id);renderView();toast("Novedad registrada");break}
    case"open-order":if(DRAG_DONE){DRAG_DONE=false;break}openOrder(el.dataset.id);break;
@@ -2584,7 +2613,7 @@ document.addEventListener("change",ev=>{
    case"user-active":setUserActive(el.dataset.id,el.checked);break;
    case"store-pick":refreshAisle();break;
    case"p-qty":{const p=PURCH.find(x=>x.id===el.dataset.id),k=+el.dataset.k,it=p.items[k],v=Math.max(0,Math.round(+el.value||0));if(!canQty(p)){openPurch(p.id);break}
-     if(v===+it.qty)break;const old=it.qty;it.qty=v;pLog(p,`Cambió la cantidad de ${it.desc}: ${old} → ${v} ${it.unit} (en ${p.status})`,true);openPurch(p.id);renderView();toast("Cantidad ajustada · queda en la trazabilidad");break}
+     if(v===aq(it))break;const old=aq(it);it.auth=v;pLog(p,`Cambió la cantidad autorizada de ${it.desc}: ${old} → ${v} ${it.unit} (solicitada ${it.qty}, en ${p.status})`,true);openPurch(p.id);renderView();toast("Cantidad autorizada ajustada · queda en la trazabilidad");break}
    case"task-who":S.taskWho=el.value;renderView();break;
    case"rate-pick":{const i=document.getElementById(el.dataset.px+"val");if(i)i.value=RATE_VAL[el.value];break}
    case"deal-val":{const d=DEALS.find(x=>x.id===el.dataset.id),v=Math.max(0,+el.value||0);if(v===d.value)break;d.value=v;d.acts.push({id:nid("a"),type:"Nota",date:TODAY_ISO,text:`Valor estimado mensual: ${cop(v)}`,by:S.user.id});openDeal(d.id);renderView();toast("Valor actualizado");break}
@@ -2716,7 +2745,7 @@ document.addEventListener("submit",ev=>{ev.preventDefault();const f=ev.target;
   if(f.dataset.k==="p-reject"){const p=PURCH.find(x=>x.id===f.dataset.id),r=document.getElementById("rj-text").value.trim();if(!r)return toast("Escribe el motivo");p.rejReason=r;setPStatus(p,"Rechazada","Motivo: "+r,true);closeSheet();renderApp();toast(`Solicitud #${p.num} rechazada`);return}
   if(f.dataset.k==="p-recv")return receivePurch(f);
   if(f.dataset.k==="p-closeout"){const p=PURCH.find(x=>x.id===f.dataset.id),r=document.getElementById("co-text").value.trim();if(!r)return toast("Escribe el motivo");
-    const m=pMissing(p).map(x=>`${x.f} ${x.i.unit} ${x.i.desc}`).join(", ");setPStatus(p,"Completado",`Cerrada con lo recibido · no llegó: ${m} · Motivo: ${r}`,true);closeSheet();renderApp();toast(`Solicitud #${p.num} cerrada con lo recibido`);return}
+    const m=pMissing(p).map(x=>`${x.f} ${x.i.unit} ${x.i.desc}`).join(", ");setPStatus(p,P_CLOSED,`Cerrada con lo recibido · no llegó: ${m} · Motivo: ${r}`,true);closeSheet();renderApp();toast(`Solicitud #${p.num}: ${P_CLOSED}`);return}
   if(f.dataset.k==="o-reject"){const o=PORDERS.find(x=>x.id===f.dataset.id),r=document.getElementById("rj-text").value.trim();if(!r)return toast("Escribe el motivo");o.rejReason=r;const from=o.status;o.status="Rechazado";o.moved=TODAY_ISO;o.doneAt=TODAY_ISO;oLog(o,`${from} → Rechazado · Motivo: ${r}`,true);oClose(o);
     if(o.requester&&o.origin!=="Producción")pNotify(`Orden de producción #${o.num} rechazada · ${o.client}`,[userById(o.requester)].filter(u=>u.email));closeSheet();renderApp();toast(`OP #${o.num} rechazada`);return}
   if(f.dataset.k==="p-add"){const name=document.getElementById("np-name").value.trim();if(!name)return toast("Escribe el nombre");
@@ -2786,17 +2815,30 @@ const BASE={},ETAG={};
 
 async function m365Token(){
   try{return(await MSAL.acquireTokenSilent({scopes:M365.scopes,account:ACCOUNT})).accessToken}
-  catch(e){if(reLogin())return new Promise(()=>{});throw e}
+  catch(e){if(isAuthErr(e)){sessionExpired(e);e.authLost=true}throw e}
 }
-// Safari (pinned tabs, cleared site data) can lose the Microsoft session; go back to sign-in once instead of showing an error.
-const REAUTH_K="jec-reauth";
-function reLogin(){let t=0;try{t=+sessionStorage.getItem(REAUTH_K)||0}catch(_){}
-  if(Date.now()-t<90000)return false;
-  try{sessionStorage.setItem(REAUTH_K,String(Date.now()))}catch(_){}
-  gate('<p class="muted" style="text-align:center">Tu sesión de Microsoft se cerró. Abriendo el inicio de sesión…</p>');
-  MSAL.acquireTokenRedirect({scopes:M365.scopes,loginHint:ACCOUNT?.username}).catch(()=>sessionExpired());
-  return true}
-function sessionExpired(){gate(`<div class="lock">Tu sesión de Microsoft se cerró. Vuelve a entrar con tu cuenta de la empresa.</div><button class="btn primary" data-act="ms-login">Entrar con Microsoft</button><button class="btn" data-act="m365-out">Cerrar sesión y usar otra cuenta</button>`)}
+/* Microsoft sign-in opens in its own small window (popup) and comes back to this same tab.
+   Safari opens other sites from a pinned tab in a NEW tab, so a full-page redirect never returned to the pinned one. */
+const IN_POPUP=(()=>{try{return!!window.opener&&window.opener!==window&&window.opener.location.origin===location.origin&&/(code|error)=/.test(location.hash+location.search)}catch(_){return false}})();
+let EXPIRED=false,LOGIN_BUSY=false;
+// leftovers of an unfinished sign-in block the next one ("interaction_in_progress"); all=true also forgets the saved account
+function clearMsal(all){const drop=st=>{try{Object.keys(st).filter(k=>(/^msal\./.test(k)&&(all||/interaction|request\.|\.state|nonce|origin_uri|urlHash|correlation/i.test(k)))||(all&&k.includes(M365.clientId))).forEach(k=>st.removeItem(k))}catch(_){}};drop(sessionStorage);drop(localStorage)}
+function sessionExpired(e){if(EXPIRED)return;EXPIRED=true;LOGIN_BUSY=false;
+  const c=e?String(e.errorCode||e.name||"")+(e.message?" · "+String(e.message).split("\n")[0].slice(0,160):""):"";
+  gate(`<div class="lock">Tu sesión de Microsoft se cerró. Vuelve a entrar con tu cuenta de la empresa.${READY?" Lo que tenías sin guardar se conserva.":""}</div><button class="btn primary" data-act="ms-login">Entrar con Microsoft</button><button class="btn" data-act="m365-out">Cerrar sesión y usar otra cuenta</button>${c?`<p class="muted" style="font-size:11px;margin:0;overflow-wrap:anywhere">Detalle: ${esc(c)}</p>`:""}`);
+  try{const r=MSAL?.clearCache?.();r?.catch?.(()=>{})}catch(_){}}
+// must start right in the click (no await before it) or Safari blocks the window
+function msLogin(){if(!MSAL||LOGIN_BUSY)return;LOGIN_BUSY=true;clearMsal(false);
+  const req={scopes:M365.scopes,prompt:"select_account"};
+  MSAL.loginPopup(req).then(r=>{LOGIN_BUSY=false;loggedIn(r.account)}).catch(e=>{LOGIN_BUSY=false;const c=String(e?.errorCode||"");
+    if(c==="user_cancelled")return toast("Se cerró la ventana de Microsoft antes de terminar");
+    if(/popup_window_error|empty_window_error/.test(c)){toast("El navegador bloqueó la ventana de Microsoft: se abre en esta pestaña");clearMsal(false);return MSAL.loginRedirect(req)}
+    EXPIRED=false;sessionExpired(e)})}
+function loggedIn(acc){if(!acc)return;ACCOUNT=acc;try{MSAL.setActiveAccount(acc)}catch(_){}EXPIRED=false;
+  if(READY){if(ME?.email&&acc.username&&acc.username.toLowerCase()!==ME.email)return location.reload();
+    document.getElementById("login").hidden=true;document.getElementById("app").hidden=false;renderApp();toast("Sesión de Microsoft renovada");scheduleSave();pullOthers();return}
+  connectM365()}
+async function msLogout(){if(READY){try{await saveNow()}catch(_){}}try{await MSAL?.clearCache?.()}catch(_){}clearMsal(true);location.reload()}
 const isAuthErr=e=>e instanceof msal.InteractionRequiredAuthError||e instanceof msal.BrowserAuthError||/interaction_required|login_required|no_tokens_found|AADSTS\d+/i.test(String(e?.errorCode||"")+" "+String(e?.message||""));
 async function graph(path,opt={}){
   const t=await m365Token();const json=typeof opt.body==="string";
@@ -2894,6 +2936,54 @@ async function outlookNotice(subject,who){
 }
 async function outlookDelete(e){if(!READY||!e.outlookId)return;try{await graph(`/me/events/${e.outlookId}`,{method:"DELETE"})}catch(err){console.warn("No se borró de Outlook",err)}}
 {const _rv=renderView;renderView=function(){_rv();scheduleSave()}}
+{const _rv2=renderView;renderView=function(){_rv2();pdfButton()}}
+/* ---------- dashboards to PDF: letter pages that never cut a card, KPI, table row or list line; every page has the title, date and who exported it ---------- */
+const PDF_LIBS=["https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js","https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"];
+const loadJs=u=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${u}"]`))return ok();const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>ko(new Error("no se pudo cargar el generador de PDF (revisa la conexión)"));document.head.appendChild(s)});
+const pdfTxt=s=>String(s||"").replace(/\s+/g," ").trim().replace(/[—–]/g,"-").replace(/→/g,"->").replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[^\x20-\xFF]/g,"");
+function pdfButton(){if(S.view!=="dash")return;const pg=document.querySelector("#main .page");if(!pg||pg.querySelector('[data-act="dash-pdf"]'))return;
+  const b='<button class="btn" data-act="dash-pdf">Exportar PDF</button>',head=pg.querySelector(".page-head");
+  if(head){const last=head.lastElementChild;
+    if(!last||last===head.firstElementChild)head.insertAdjacentHTML("beforeend",b);
+    else if(last.classList.contains("row"))last.insertAdjacentHTML("beforeend",b);
+    else{const w=document.createElement("div");w.className="row";last.replaceWith(w);w.append(last);w.insertAdjacentHTML("beforeend",b)}}
+  else{const r=pg.querySelector(".row");if(r)r.insertAdjacentHTML("beforeend",b);else pg.insertAdjacentHTML("afterbegin",`<div class="row" style="justify-content:flex-end">${b}</div>`)}}
+async function dashPdf(btn){const pg=document.querySelector("#main .page");if(!pg||btn.disabled)return;
+  const label=btn.textContent,root=document.documentElement,theme=root.getAttribute("data-theme");let host=null;
+  btn.disabled=true;btn.textContent="Generando PDF…";
+  try{await loadJs(PDF_LIBS[0]);await loadJs(PDF_LIBS[1]);
+    root.setAttribute("data-theme","light");await new Promise(r=>setTimeout(r,80));
+    const head=pg.querySelector(".page-head"),title=pdfTxt(head?.querySelector("h1")?.textContent||"Dashboard"),sub=pdfTxt(head?.querySelector(".eyebrow")?.textContent||"");
+    const R=pg.getBoundingClientRect(),W=pg.offsetWidth,end=pg.scrollHeight,top0=head?Math.ceil(head.getBoundingClientRect().bottom-R.top)+6:0;
+    const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"letter",orientation:"portrait"});
+    const PW=215.9,PH=279.4,MG=12,HEAD=24,FOOT=10,CW=PW-2*MG,CH=PH-MG-HEAD-FOOT,k=CW/Math.max(W,760),H=CH/k,IW=W*k,IX=MG+(CW-IW)/2; // on a phone the page is not blown up: it keeps the size of a 760 px screen, centered
+    // every small block is a unit that must stay whole; big blocks (long cards, tables) may break between their rows
+    const box=el=>{const r=el.getBoundingClientRect();return[r.top-R.top,r.bottom-R.top]};
+    // small pieces never split; a title stays with the first lines under it
+    const fine=[...pg.querySelectorAll("*")].map(box).filter(([a,b])=>b-a>0&&b-a<=Math.min(420,H*0.6)&&b>top0)
+      .concat([...pg.querySelectorAll("h2,h3,thead")].map(el=>{const[a,b]=box(el);return[a,b+70]}));
+    // first choice: whole cards and KPI rows go to the next page instead of being split
+    const whole=fine.concat([...pg.querySelectorAll(".card,.kpis,.funnel")].map(box).filter(([a,b])=>b-a<=H*0.95&&b>top0));
+    const pick=(U,s)=>{const ok=y=>!U.some(([a,b])=>a<y-1&&b>y+1);return[...new Set(U.map(u=>Math.ceil(u[1])+4))].filter(y=>y>s+H*0.3&&y<=s+H).sort((a,b)=>b-a).find(ok)};
+    const pages=[];let s=top0;
+    while(s<end-4){let e=Math.min(end,s+H);if(e<end)e=pick(whole,s)||pick(fine,s)||e;pages.push([s,e]);s=e}
+    host=document.createElement("div");host.setAttribute("aria-hidden","true");host.style.cssText=`position:fixed;left:0;top:0;width:${W}px;overflow:hidden;background:#fff;z-index:-1;pointer-events:none`;
+    const clone=pg.cloneNode(true);clone.style.margin="0";clone.style.width=W+"px";clone.style.maxWidth="none";host.appendChild(clone);document.body.appendChild(host);
+    const shots=[];for(const [a,b] of pages){host.style.height=Math.ceil(b-a)+"px";clone.style.marginTop=(-a)+"px";
+      shots.push([await html2canvas(host,{scale:2,backgroundColor:"#ffffff",logging:false,useCORS:true}),b-a])}
+    const now=new Date(),stamp=`${fmtD(TODAY_ISO)}, ${now.toTimeString().slice(0,5)}`,who=pdfTxt(S.user?.name||ME?.name||"");
+    shots.forEach(([cv,h],i)=>{if(i)doc.addPage();
+      try{doc.addImage(LOGO_FULL,"JPEG",MG,MG,15,15)}catch(_){}
+      doc.setTextColor(15,23,42);doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text(title,MG+19,MG+5);
+      doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(80,88,100);if(sub)doc.text(sub,MG+19,MG+10);
+      doc.text(pdfTxt(`Exportado el ${stamp} por ${who}`),MG+19,MG+14.5);
+      doc.setDrawColor(224,96,40);doc.setLineWidth(0.5);doc.line(MG,MG+18,PW-MG,MG+18);
+      doc.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",IX,MG+HEAD-2,IW,h*k);
+      doc.setFontSize(8);doc.setTextColor(120,128,140);doc.text(pdfTxt(`JE - CONTROL · ${title} · Página ${i+1} de ${shots.length}`),PW-MG,PH-6,{align:"right"})});
+    doc.save(`${title} ${TODAY_ISO}.pdf`.replace(/[\\/:*?"<>|]/g,"-"));toast(`PDF listo · ${shots.length} página(s)`);
+  }catch(e){toast("No se pudo generar el PDF: "+e.message)}
+  finally{host?.remove();if(theme==null)root.removeAttribute("data-theme");else root.setAttribute("data-theme",theme);btn.disabled=false;btn.textContent=label}
+}
 {const _sf=submitForm;submitForm=function(f){if(f.dataset.k==="user-create")return createUser(f);const n=EVENTS.length;const r=_sf(f);EVENTS.slice(n).filter(e=>e.kind==="programada").forEach(outlookUpsert);return r}}
 {const _me=moveEvent;moveEvent=function(id,date,time){const e=EVENTS.find(x=>x.id===id);const before=e&&e.date+e.time;_me(id,date,time);if(e&&e.date+e.time!==before&&e.outlookId)outlookUpsert(e)}}
 /* ---------- users: created by Superusuario or Gerencia with their FC e-mail; they get access to the shared space ---------- */
@@ -2998,15 +3088,21 @@ async function startApp(){
   if(isOwner(me)&&!SITES.seeded){gate('<p class="muted" style="text-align:center">Preparando la versión 3: bodegas, productos, personal y usuarios…</p>');await runSeedV3();await saveNow()}
   document.getElementById("app").hidden=true;document.getElementById("login").hidden=false;renderLogin(2);
   setInterval(pullOthers,45000);
+  setTimeout(partialCheck,3000);setInterval(partialCheck,3600000);
 }
 async function m365Start(){
-  MSAL=new msal.PublicClientApplication({auth:{clientId:M365.clientId,authority:`https://login.microsoftonline.com/${M365.tenantId}`,redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage"}});
+  // inside the sign-in window: the main tab reads the answer and closes it
+  if(IN_POPUP){document.getElementById("login").innerHTML='<div class="login-card"><p class="muted" style="text-align:center">Conectando con Microsoft… esta ventana se cierra sola.</p></div>';return}
+  MSAL=new msal.PublicClientApplication({auth:{clientId:M365.clientId,authority:`https://login.microsoftonline.com/${M365.tenantId}`,redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage",storeAuthStateInCookie:true}});
   await MSAL.initialize();
   let redirErr=null;
   const res=await MSAL.handleRedirectPromise().catch(e=>{redirErr=e;return null});
-  ACCOUNT=res?.account||MSAL.getAllAccounts()[0]||null;
-  if(redirErr&&!ACCOUNT)return sessionExpired();
+  ACCOUNT=res?.account||MSAL.getActiveAccount()||MSAL.getAllAccounts()[0]||null;
+  if(redirErr)return sessionExpired(redirErr);
   if(!ACCOUNT)return;
+  connectM365();
+}
+async function connectM365(){
   gate('<p class="muted" style="text-align:center">Conectando con Microsoft 365…</p>');
   try{
     const me=await graph("/me?$select=id,displayName,mail,userPrincipalName");ME={id:me.id,name:me.displayName,email:(me.mail||me.userPrincipalName).toLowerCase()};
@@ -3014,11 +3110,10 @@ async function m365Start(){
     if(st==="missing")return ME.email===OWNER_EMAIL?setupScreen():gate('<p class="muted">JE - CONTROL todavía no está instalado. Pide a Gerencia que lo active.</p>');
     if(st==="denied")return noAccessScreen();
     await startApp();
-    try{sessionStorage.removeItem(REAUTH_K)}catch(_){}
-  }catch(e){if(isAuthErr(e))return sessionExpired();gate(`<div class="lock" style="background:var(--r-bg)">No se pudo conectar con Microsoft 365: ${esc(e.message)}</div><button class="btn" data-act="m365-out">Cerrar sesión y volver a intentar</button>`)}
+  }catch(e){if(e?.authLost||isAuthErr(e))return sessionExpired(e);gate(`<div class="lock" style="background:var(--r-bg)">No se pudo conectar con Microsoft 365: ${esc(e.message)}</div><button class="btn" data-act="m365-out">Cerrar sesión y volver a intentar</button>`)}
 }
 document.addEventListener("click",ev=>{const el=ev.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;
-  const own={"ms-login":()=>MSAL.loginRedirect({scopes:M365.scopes,...(ACCOUNT?{loginHint:ACCOUNT.username}:{prompt:"select_account"})}),"m365-out":()=>MSAL.logoutRedirect({account:ACCOUNT}),
+  const own={"ms-login":msLogin,"m365-out":msLogout,
     "setup-run":setupRun,"req-access":()=>requestAccess(el),"user-remove":()=>removeUser(el.dataset.id)}[a];
   if(own&&MSAL){ev.stopImmediatePropagation();own()}
 },true);
