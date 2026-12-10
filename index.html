@@ -1605,6 +1605,7 @@ function openDeal(id){const d=DEALS.find(x=>x.id===id);const st=dealState(d);con
      <input id="act-text" placeholder="¿Qué se habló?" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><button class="btn primary sm" data-act="add-act" data-id="${d.id}">Registrar</button></div></div>
    <div><div class="row" style="justify-content:space-between"><div class="eyebrow">Tareas del cliente · ${tasks.filter(t=>!t.done).length} abiertas</div><button class="btn sm" data-act="deal-task" data-id="${d.id}">+ Tarea</button></div>
      <div>${tasks.map(t=>taskRow(t)).join("")||'<div class="muted" style="font-size:14px">Sin tareas.</div>'}</div></div>
+   ${isOwner(S.user)?`<div class="row" style="justify-content:flex-end"><button class="btn" data-act="deal-del" data-id="${d.id}" style="color:var(--r)">Eliminar negocio</button></div>`:""}
    <div><div class="eyebrow" style="margin-bottom:8px">Notas y actividad</div><div class="tl">${d.acts.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0).map(a=>{const c=ACT_C[a.type]||ACT_C.Nota;const at=actTasks(a);return `<div class="tl-i"><span class="tl-ic" style="background:${c[0]};color:${c[1]}">${c[2]}</span><div>
      <div class="row" style="justify-content:space-between;gap:6px"><span><strong>${a.type}</strong> <span class="muted" style="font-size:12px">${fmtD(a.date)} · ${esc(userById(a.by).name)}</span></span>${a.type!=="Etapa"?`<button class="btn sm" data-act="act-task" data-id="${d.id}" data-a="${a.id}">+ Tarea</button>`:""}</div>
      <div>${esc(a.text)}</div>${at.length?`<div class="act-tasks">${at.map(t=>`<span class="pill ${t.done?"g":"n"}">✓ ${esc(t.title)} · ${esc(asg(t).map(x=>userById(x).name).join(", "))}</span>`).join("")}</div>`:""}</div></div>`}).join("")||'<div class="muted">Sin actividades todavía.</div>'}</div></div>`);
@@ -1701,7 +1702,7 @@ function nomPersonal(){
       <td>${ed?`<select id="pc-${p.id}" data-act="p-edit" data-id="${p.id}" data-f="cargo" class="btn sm">${opts(CARGOS,p.cargo)}</select>`:esc(p.cargo)}</td>
       <td>${ed?`<select id="ps-${p.id}" data-act="p-edit" data-id="${p.id}" data-f="store" class="btn sm">${opts(myStores(),p.store)}</select>`:esc(p.store)}</td>
       <td>${TEAM.some(u=>u.id===p.id)?'<span class="pill g">Sí</span>':'<span class="pill n">No</span>'}</td>
-      ${ed?`<td>${TEAM.some(u=>u.id===p.id)?"":`<button class="icon-btn" data-act="p-del" data-id="${p.id}" aria-label="Quitar de la nómina">✕</button>`}</td>`:""}</tr>`).join("")}</tbody></table>
+      ${ed?`<td>${TEAM.some(u=>u.id===p.id)?"":`<button class="icon-btn" data-act="nom-del" data-id="${p.id}" aria-label="Quitar de la nómina">✕</button>`}</td>`:""}</tr>`).join("")}</tbody></table>
     ${list.length?"":'<div class="empty">No hay personas en esta bodega.</div>'}</div>
   ${ed?`<div class="card"><h2>Agregar persona</h2><form id="p-add" class="row" data-k="p-add"><input id="np-name" placeholder="Nombre completo" class="btn" style="flex:1;min-width:180px">
     <select id="np-cargo" class="btn">${opts(CARGOS,"Auxiliar de bodega")}</select><select id="np-store" class="btn">${opts(myStores(),S.nomStore)}</select><button class="btn primary" type="submit">Agregar</button></form>
@@ -2006,14 +2007,14 @@ function openPurch(id){fixPurch();const p=PURCH.find(x=>x.id===id);if(!p)return 
    <div><div class="eyebrow" style="margin-bottom:6px">Trazabilidad</div>
     ${p.history.slice().reverse().map(h=>`<div style="font-size:13px;${h.red?"color:var(--r);font-weight:700":""}"><span class="muted" style="${h.red?"color:var(--r)":""}">${h.ts?fmtTS(h.ts):fmtD(h.at)} · ${esc(userById(h.by).name)}</span> · ${esc(h.text)}</div>`).join("")}
     <div class="row" style="margin-top:8px"><input id="p-nov" placeholder="Registrar una novedad o comentario…" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><button class="btn sm" data-act="p-nov" data-id="${p.id}">Registrar</button></div></div>
-   <div class="row" style="justify-content:flex-end">${canEditP(p)?`<button class="btn" data-act="pr-edit" data-id="${p.id}">Editar</button>`:""}${isTop(S.user)?`<button class="btn" data-act="p-del" data-id="${p.id}" style="color:var(--r)">Eliminar</button>`:""}</div>`);
+   <div class="row" style="justify-content:flex-end">${canEditP(p)?`<button class="btn" data-act="pr-edit" data-id="${p.id}">Editar</button>`:""}${isOwner(S.user)&&!P_DONE.includes(p.status)&&!["Por confirmar","Cotizado por autorizar"].includes(p.status)?`<button class="btn" data-act="p-go" data-id="${p.id}" data-s="Rechazada">Rechazar</button>`:""}${isTop(S.user)?`<button class="btn" data-act="p-del" data-id="${p.id}" style="color:var(--r)">Eliminar</button>`:""}</div>`);
 }
 /* moving a request, from the board or from its sheet: one step at a time, each with its owner and required fields */
 function movePurch(p,s){
   if(!p||p.status===s)return false;
   const stop=(t,focus)=>{toast(t);if(focus){openPurch(p.id);document.getElementById(focus)?.focus()}return false};
   if(s===P_CLOSED){if(p.status==="Entrega parcial"&&canBuy()){askCloseout(p);return false}return stop(p.status==="Entrega parcial"?"La cierra el equipo de Compras o Gerencia":"Solo se cierra así una solicitud con entrega parcial")}
-  if(s==="Rechazada"){if((p.status==="Por confirmar"&&canConfirm())||(p.status==="Cotizado por autorizar"&&canAuthorize(p))){askReject(p);return false}return stop("Solo quien confirma o autoriza puede rechazar la solicitud en este estado")}
+  if(s==="Rechazada"){if(isOwner(S.user)&&!P_DONE.includes(p.status)||(p.status==="Por confirmar"&&canConfirm())||(p.status==="Cotizado por autorizar"&&canAuthorize(p))){askReject(p);return false}return stop("Solo quien confirma o autoriza puede rechazar la solicitud en este estado")}
   // arrivals: from Solicitado or Entrega parcial, dropping on Entrega parcial or Completado opens the arrival form
   if((s==="Entrega parcial"||s==="Completado")&&P_WAIT.includes(p.status)){if(!canBuy())return stop("La recibe el equipo de Compras");openReceive(p);return false}
   if(P_NEXT[p.status]!==s)return stop(P_NEXT[p.status]?`Desde ${p.status} solo puede pasar a ${P_NEXT[p.status]}`:`La solicitud ya está ${p.status.toLowerCase()}`);
@@ -2557,6 +2558,10 @@ document.addEventListener("click",ev=>{
      pCloseTasks(p);TASKS.splice(0,TASKS.length,...TASKS.filter(t=>!(p.tasks||[]).includes(t.id)));PURCH.splice(PURCH.indexOf(p),1);closeSheet();renderApp();toast(`Solicitud #${p.num} eliminada`);break}
    case"row-add":{const px=el.dataset.px,tb=document.getElementById(px+"body");if(!tb)break;const n=tb.rows.length;if(n>=MAX_ITEMS)return toast(`Máximo ${MAX_ITEMS} productos por solicitud`);tb.insertAdjacentHTML("beforeend",itemRows([],1,px,n));document.getElementById(px+"d"+n)?.focus();break}
    case"dash-pdf":dashPdf(el);break;
+   // only the Superusuario deletes a deal; its client tasks stay
+   case"deal-del":{const i=DEALS.findIndex(x=>x.id===el.dataset.id),d=DEALS[i];if(!d||!isOwner(S.user))break;
+     if(!confirm(`¿Eliminar el negocio ${d.client}? Se borran sus datos, notas y actividad. No se puede deshacer.`))break;
+     DEALS.splice(i,1);closeSheet();renderApp();toast(`Negocio ${d.client} eliminado`);break}
    case"p-closeout":{const p=PURCH.find(x=>x.id===el.dataset.id);if(!canBuy())return toast("La cierra el equipo de Compras o Gerencia");askCloseout(p);break}
    case"p-nov":{const p=PURCH.find(x=>x.id===el.dataset.id),t=document.getElementById("p-nov").value.trim();if(!t)return toast("Escribe la novedad");pLog(p,"Novedad: "+t);openPurch(p.id);renderView();toast("Novedad registrada");break}
    case"open-order":if(DRAG_DONE){DRAG_DONE=false;break}openOrder(el.dataset.id);break;
@@ -2580,7 +2585,7 @@ document.addEventListener("click",ev=>{
    case"nom-store":S.nomStore=el.dataset.s;renderView();break;
    case"h-day":HOURS[S.nomStore].days[+el.dataset.i]^=1;if(MALLAS[S.nomStore])toast("Vuelve a sugerir la malla para aplicar los días");renderView();break;
 
-   case"p-del":{const i=NOMINA.findIndex(p=>p.id===el.dataset.id);const p=NOMINA[i];NOMINA.splice(i,1);Object.values(MALLAS).forEach(m=>delete m.grid[p.id]);renderView();toast(`${p.name} salió de la nómina`);break}
+   case"nom-del":{const i=NOMINA.findIndex(p=>p.id===el.dataset.id);const p=NOMINA[i];NOMINA.splice(i,1);Object.values(MALLAS).forEach(m=>delete m.grid[p.id]);renderView();toast(`${p.name} salió de la nómina`);break}
    case"eval-detail":openEval(el.dataset.id);break;
    case"malla-ask":{const n=NOMINA.filter(p=>p.store===S.nomStore).length,dt=defaultTimes(S.nomStore),m=MALLAS[S.nomStore];const tt=m?.times||{T1:dt.T1,T2:dt.T2};
      sheet(`<div class="sheet-h"><div><h2>Sugerir malla</h2><div class="muted" style="font-size:13px">${esc(S.nomStore)} · ${n} personas · abre ${HOURS[S.nomStore].open}–${HOURS[S.nomStore].close}</div></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
