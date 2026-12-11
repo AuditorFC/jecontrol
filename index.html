@@ -287,6 +287,13 @@ select.shift{appearance:none;-webkit-appearance:none;text-align:center;text-alig
 .tabs-bottom .nb{margin-left:4px;height:16px;min-width:16px;font-size:10px;padding:0 4px}
 .deal.partial{background:#FFF0E0;border-color:#F08A2C}
 .flag.part{background:#F08A2C;color:#fff}
+.col.sb-col{background:#F4F0FB}
+.flag.sb{background:#EAE3F8;color:#5B3FA8}
+.deal.sb{border-color:#B9A6E6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .col.sb-col{background:#221B33}:root:not([data-theme="light"]) .flag.sb{background:#33284D;color:#CBB8F5}:root:not([data-theme="light"]) .deal.sb{border-color:#5B4A85}}
+:root[data-theme="dark"] .col.sb-col{background:#221B33}:root[data-theme="dark"] .flag.sb{background:#33284D;color:#CBB8F5}:root[data-theme="dark"] .deal.sb{border-color:#5B4A85}
+.sup-in{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit}
+.sbar{display:block;height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden;margin:4px 0 2px}.sbar>span{display:block;height:100%;border-radius:4px}
 .col.part-col{background:#FFF7EE}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .deal.partial{background:#3A2410;border-color:#B8661E}:root:not([data-theme="light"]) .col.part-col{background:#2A1D10}}
 :root[data-theme="dark"] .deal.partial{background:#3A2410;border-color:#B8661E}:root[data-theme="dark"] .col.part-col{background:#2A1D10}
@@ -541,7 +548,7 @@ const NOTES=[{id:nid("t"),text:"Revisar con mantenimiento la batería del montac
  {id:nid("t"),text:"Confirmar con el proveedor de guantes de nitrilo si tiene talla M en stock.",store:"Bodega Producción",date:"2026-11-16",by:"u8",mod:"cmp"}];
 
 const STAGES=["Prospecto","Contactado","Negociación","Ganado","Perdido"];
-const BOARD=["Prospecto","Contactado","Negociación","Freezer","Ganado","Perdido"];
+const BOARD=["Prospecto","Contactado","Negociación","Standby","Freezer","Ganado","Perdido"];
 const PRODUCTS=["Empaques","Aseo","Suministros","Higiénicos","Elementos de protección","Alimentos"];
 /* admin settings (Parametrización): CRM follow-up times, task penalties and the staff evaluation */
 const EVAL={base:100,onTime:2,lateRecover:1,dayPenalty:4,bonusCap:20,repeatFrom:3,
@@ -718,11 +725,12 @@ function navItems(){
   // Compras works with its own sections: the request list and the Kanban board ("Notas")
   const tail=()=>{if(isGer())it.push({v:"team",l:"Usuarios",i:I.team});else if(isAdmin())it.push({v:"equipo",l:"Mi equipo",i:I.team});if(isAdmin())it.push({v:"param",l:"Parametrización",i:I.gear});return it};
   // Compras and Producción work with their own boards; every module sees Compras, with a count of what waits for this person
-  if(S.mod==="cmp"){it.push({v:"purch",l:"Compras",i:I.cart,b:purchBadge()},{v:"pnotes",l:"Notas",i:I.board});return tail()}
+  if(S.mod==="cmp"){it.push({v:"purch",l:"Compras",i:I.cart,b:purchBadge()},{v:"pnotes",l:"Notas",i:I.board});if(canSup())it.push({v:"suppliers",l:"Negociaciones proveedores",i:I.list});return tail()}
   if(S.mod==="prd"){it.push({v:"prod",l:"Producción",i:I.factory,b:prodBadge()},{v:"purch",l:"Compras",i:I.cart,b:purchBadge()},{v:"pnotes",l:"Notas",i:I.board});return tail()}
   it.push({v:"purch",l:"Compras",i:I.cart,b:purchBadge()});
   if(S.mod==="ger")it.push({v:"prod",l:"Producción",i:I.factory,b:prodBadge()});
   if(S.mod==="com"||S.mod==="ger"||S.user.crm)it.push({v:"crm",l:"CRM",i:I.crm});
+  if((S.mod==="com"||S.mod==="ger")&&canSup())it.push({v:"suppliers",l:"Negociaciones proveedores",i:I.list});
   if(S.mod==="log"||S.mod==="ger")it.splice(3,0,{v:"conteos",l:"Conteos",i:I.count},{v:"matriz",l:"Matriz de productos",i:I.list});
   it.push({v:"nov",l:"Novedades",i:I.nov});
   if(S.mod!=="com"&&isAdmin())it.push({v:"nomina",l:"Nómina",i:I.staff});
@@ -776,7 +784,7 @@ function renderApp(){
 }
 function renderView(){
   const M=document.getElementById("main");if(!M)return;if(!STORES.includes(S.nomStore))S.nomStore=STORES[0];fixPurch();
-  const v={cal:viewCal,dash:viewDash,tasks:viewTasks,crm:viewCRM,nov:viewNov,tpl:viewTpl,team:viewTeam,equipo:viewEquipo,nomina:viewNomina,param:viewParams,purch:viewPurch,pnotes:viewPNotes,prod:viewProd,matriz:viewMatriz,run:viewRun,conteos:viewCountMonth,countday:viewCountDay}[S.view];
+  const v={cal:viewCal,dash:viewDash,tasks:viewTasks,crm:viewCRM,nov:viewNov,tpl:viewTpl,team:viewTeam,equipo:viewEquipo,nomina:viewNomina,param:viewParams,purch:viewPurch,pnotes:viewPNotes,suppliers:viewSuppliers,prod:viewProd,matriz:viewMatriz,run:viewRun,conteos:viewCountMonth,countday:viewCountDay}[S.view];
   M.innerHTML=`<div class="page">${v()}</div>`;M.scrollTop=0;
   bindChart();
 }
@@ -1488,6 +1496,8 @@ const isOpen=d=>!["Ganado","Perdido"].includes(d.stage);
 /* board state: Freezer after N days without activity; "atrasado" when a stage's follow-up time is exceeded */
 function dealState(d){
   const idle=daysBetween(lastTouch(d),TODAY_ISO);
+  // Standby: the client asked to be contacted on a later date; it never turns red nor goes to Freezer until then
+  if(isOpen(d)&&d.standby)return{idle,frozen:false,late:false,standby:true,col:"Standby"};
   const frozen=isOpen(d)&&idle>PARAMS.crm.freezer;
   const late=isOpen(d)&&!frozen&&idle>(PARAMS.crm.maxDays[d.stage]??999);
   return{idle,frozen,late,col:frozen?"Freezer":d.stage};
@@ -1530,10 +1540,11 @@ function readLead(px,f,client){const v=id=>(document.getElementById(px+id)?.valu
   return{value:v("val")===""?RATE_VAL[rating]:Math.max(0,+v("val")||0),client:co,tradeName:v("trade"),nit:v("nit"),branches:v("br")===""?"":Math.max(0,Math.round(+v("br")||0)),contact:v("person")||"—",cargo:v("cargo"),address:v("addr"),phone:v("phone"),origin:v("orig"),products,rating,ctype:f.querySelector(`input[name="${px}ctype"]:checked`)?.value||"Nuevo"};
 }
 function dealCard(d){const st=dealState(d);
-  return `<button class="deal ${st.frozen?"frozen":st.late?"late":""}" data-drag="deal" data-act="open-deal" data-id="${d.id}">
+  return `<button class="deal ${st.standby?"sb":st.frozen?"frozen":st.late?"late":""}" data-drag="deal" data-act="open-deal" data-id="${d.id}">
     <span class="row" style="justify-content:space-between;gap:6px;flex-wrap:nowrap"><strong>${esc(d.client)}</strong>${ratingPill(d.rating)}</span>
     <span class="val">${cop(d.value)} <span class="muted" style="font-weight:500;font-size:12px">/ mes</span></span>
     <span class="muted" style="font-size:12px">${esc(d.products.join(", "))}</span>
+    ${st.standby?`<span class="flag sb">⏸ Standby hasta el ${fmtS(d.standby.until)}</span>`:""}
     ${st.frozen?`<span class="flag ice">${ICE} Freezer · ${st.idle} días sin actividad</span>`:st.late?`<span class="flag warn">${WARN} Atrasado · ${st.idle} días sin contacto</span>`:""}
     ${d.lostReq?`<span class="flag warn">Pérdida por aprobar</span>`:""}
     ${d.stage==="Prospecto"?`<span class="pill ${d.contactStatus==="Pendiente"?"y":d.contactStatus==="Contactado"?"g":"r"}" style="justify-self:start">${esc(d.contactStatus)}</span>`:""}
@@ -1542,23 +1553,24 @@ function viewCRM(){
   const tabs=`<div class="seg">${[["pipe","Pipeline"],["clients","Clientes"],["goals","Metas"]].map(([k,l])=>`<button class="${S.crmTab===k?"on":""}" data-act="crm-tab" data-k="${k}">${l}</button>`).join("")}</div>`;
   if(S.crmTab==="clients")return viewClients(tabs);
   if(S.crmTab==="goals")return viewGoals(tabs);
-  const list=DEALS.filter(d=>execOk(d.owner)&&(inRange(d)||dealState(d).frozen||isOpen(d)));
+  const list=DEALS.filter(d=>execOk(d.owner)&&(inRange(d)||dealState(d).frozen||isOpen(d))&&dealMatch(d));
   const open=list.filter(isOpen),won=list.filter(d=>d.stage==="Ganado"&&inRange(d)),lost=list.filter(d=>d.stage==="Perdido"&&inRange(d));
   const late=open.filter(d=>dealState(d).late),frozen=open.filter(d=>dealState(d).frozen),pend=DEALS.filter(d=>d.lostReq);
   return `<div class="page-head"><div><div class="eyebrow">Comercial · ${fmtD(S.crm.from)} a ${fmtD(S.crm.to)}</div><h1>Pipeline de ventas</h1></div><div class="row">${tabs}${crmRange()}<button class="btn primary" data-act="new" data-k="deal">Nuevo negocio</button></div></div>
+  <div class="row"><input id="crm-q" type="search" value="${esc(S.crmQ||"")}" data-act="crm-q" placeholder="Buscar: cliente, contacto, NIT, celular, producto, ejecutivo o notas" class="btn" style="flex:1;min-width:220px;max-width:520px">${S.crmQ?`<span class="muted" style="font-size:13px">${list.length} negocio(s) coinciden</span>`:""}</div>
   ${execFilter()}
   <div class="kpis">${kpi("Pipeline abierto",cop(open.reduce((a,d)=>a+d.value,0)),`${open.length} negocios · valor mensual`)}${kpi("Ganado en el rango",cop(won.reduce((a,d)=>a+d.value,0)),`${won.length} negocio(s)`)}
-   ${kpi("Atrasados",late.length,"Superaron el tiempo de contacto de su etapa",late.length?"r":"")}${kpi("En Freezer",frozen.length,`Más de ${PARAMS.crm.freezer} días sin actividad`)}${kpi("Pérdidas por aprobar",pend.length,"Esperan a un administrador",pend.length?"y":"")}</div>
-  <p class="example-note" style="margin:0">Arrastra una tarjeta a otra etapa. Para pasarla a Perdido se pide el motivo y lo aprueba un administrador. Freezer se asigna solo, por inactividad.</p>
-  <div class="kanban">${BOARD.map(s=>{const ds=list.filter(d=>dealState(d).col===s);return `<div class="col ${s==="Freezer"?"ice-col":""}" data-stage="${s}"><div class="col-h"><span>${s==="Freezer"?ICE+" ":""}${s}</span><span class="muted">${ds.length} · ${cop(ds.reduce((a,d)=>a+d.value,0))}</span></div>
+   ${kpi("Atrasados",late.length,"Superaron el tiempo de contacto de su etapa",late.length?"r":"")}${kpi("En Standby",open.filter(d=>dealState(d).standby).length,"Pidieron que los contactemos más adelante")}${kpi("En Freezer",frozen.length,`Más de ${PARAMS.crm.freezer} días sin actividad`)}${kpi("Pérdidas por aprobar",pend.length,"Esperan a un administrador",pend.length?"y":"")}</div>
+  <p class="example-note" style="margin:0">Arrastra una tarjeta a otra etapa. Para pasarla a Perdido se pide el motivo y lo aprueba un administrador. Freezer se asigna solo, por inactividad. Standby: arrastra el negocio cuando el cliente pida que lo contacten en una fecha lejana; no se pone en rojo.</p>
+  <div class="kanban">${BOARD.map(s=>{const ds=list.filter(d=>dealState(d).col===s);return `<div class="col ${s==="Freezer"?"ice-col":s==="Standby"?"sb-col":""}" data-stage="${s}"><div class="col-h"><span>${s==="Freezer"?ICE+" ":""}${s}</span><span class="muted">${ds.length} · ${cop(ds.reduce((a,d)=>a+d.value,0))}</span></div>
     ${ds.map(dealCard).join("")}</div>`}).join("")}</div>
   <p class="example-note">Clientes y valores de ejemplo (COP).</p>`;
 }
 function viewClients(tabs){
   const q=(S.crmQ||"").toLowerCase().trim(),digits=q.replace(/\D/g,"");
-  const list=DEALS.filter(d=>execOk(d.owner)&&(!q||d.client.toLowerCase().includes(q)||(d.tradeName||"").toLowerCase().includes(q)||d.contact.toLowerCase().includes(q)||(digits.length>=3&&(d.nit.replace(/\D/g,"").includes(digits)||d.phone.replace(/\D/g,"").includes(digits)))));
+  const list=DEALS.filter(d=>execOk(d.owner)&&dealMatch(d));
   return `<div class="page-head"><div><div class="eyebrow">Comercial</div><h1>Clientes</h1></div><div class="row">${tabs}<button class="btn primary" data-act="new" data-k="deal">Nuevo negocio</button></div></div>
-   <div class="row"><input id="crm-q" type="search" value="${esc(S.crmQ||"")}" data-act="crm-q" placeholder="Buscar por nombre, NIT o celular" class="btn" style="flex:1;min-width:220px;max-width:460px"><span class="muted" style="font-size:13px">${list.length} de ${DEALS.length}</span></div>
+   <div class="row"><input id="crm-q" type="search" value="${esc(S.crmQ||"")}" data-act="crm-q" placeholder="Buscar: cliente, contacto, NIT, celular, producto, ejecutivo o notas" class="btn" style="flex:1;min-width:220px;max-width:460px"><span class="muted" style="font-size:13px">${list.length} de ${DEALS.length}</span></div>
    ${execFilter()}
    <div class="card scroll-x"><table><thead><tr><th>Empresa</th><th>NIT</th><th>Sucursales</th><th>Contacto</th><th>Celular</th><th>Dirección</th><th>Productos</th><th>Calif.</th><th>Tipo</th><th>Origen</th><th>Etapa</th><th>Ejecutivo</th></tr></thead><tbody>
    ${list.map(d=>{const st=dealState(d);return `<tr><td><button class="btn sm" data-act="open-deal" data-id="${d.id}" style="border:0;padding:0;background:none;font-weight:700;text-align:left">${esc(d.client)}</button>${d.tradeName?`<div class="muted" style="font-size:12px">${esc(d.tradeName)}</div>`:""}</td><td class="num">${esc(d.nit)}</td><td class="num">${d.branches===""||d.branches==null?"—":d.branches}</td>
@@ -1570,11 +1582,12 @@ const ACT_C={WhatsApp:["var(--g-bg)","var(--g)","WA"],Correo:["var(--b-bg)","var
 const ACT_TYPES=["WhatsApp","Correo","Llamada","Reunión","Visita","Nota"];
 /* moving a deal: rating is required to advance, Perdido needs a reason and an admin, Freezer is automatic */
 function moveDeal(d,stage){
-  if(!d||d.stage===stage&&!dealState(d).frozen)return false;
+  if(!d||d.stage===stage&&!dealState(d).frozen&&!d.standby)return false;
   if(stage==="Freezer"){toast("Freezer se asigna solo, por inactividad");return false}
+  if(stage==="Standby"){if(!isOpen(d)){toast("Solo un negocio abierto puede pasar a Standby");return false}askStandby(d);return false}
   if(!d.rating){toast("Pon la calificación AAA, A, B o C del cliente antes de avanzar");openDeal(d.id);return false}
   if(stage==="Perdido"){askLost(d);return false}
-  d.acts.push({id:nid("a"),type:"Etapa",date:TODAY_ISO,text:`${dealState(d).col} → ${stage}`,by:S.user.id});d.stage=stage;d.moved=TODAY_ISO;
+  d.acts.push({id:nid("a"),type:"Etapa",date:TODAY_ISO,text:`${dealState(d).col} → ${stage}`,by:S.user.id});d.stage=stage;d.moved=TODAY_ISO;delete d.standby;
   if(stage!=="Prospecto"&&d.contactStatus!=="Contactado")d.contactStatus="Contactado";
   return true;
 }
@@ -1588,6 +1601,7 @@ function setLost(d,reason,by){d.acts.push({id:nid("a"),type:"Etapa",date:TODAY_I
 function openDeal(id){const d=DEALS.find(x=>x.id===id);const st=dealState(d);const tasks=clientTasks(d);
   const actTasks=a=>tasks.filter(t=>t.actRef===a.id);
   sheet(`<div class="sheet-h"><div><div class="eyebrow">Negocio · ${st.col}${st.late?" · atrasado":""} · ${d.ctype}</div><h2>${esc(d.client)}</h2>${d.tradeName?`<div class="muted">${esc(d.tradeName)}</div>`:""}<div class="muted num">${cop(d.value)} al mes · NIT ${esc(d.nit||"—")}${d.branches!==""&&d.branches!=null?` · ${d.branches} sucursal(es)`:""}${d.origin?" · Origen: "+esc(d.origin):""}</div></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
+   ${st.standby?`<div class="flag sb" style="padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span>⏸ En Standby hasta el ${fmtD(d.standby.until)} · ${esc(d.standby.reason||"")}. Ese día vuelve a ${esc(d.stage)} y se crea una tarea.</span><span class="row" style="gap:6px"><button class="btn sm" data-act="sb-edit" data-id="${d.id}">Cambiar fecha</button><button class="btn sm" data-act="sb-out" data-id="${d.id}">Sacar de Standby</button></span></div>`:""}
    ${st.frozen?`<div class="flag ice" style="padding:8px 10px">${ICE} En Freezer: ${st.idle} días sin actividad. Cualquier gestión lo reactiva.</div>`:st.late?`<div class="flag warn" style="padding:8px 10px">${WARN} Atrasado: ${st.idle} días sin contacto; en ${d.stage} el máximo es ${PARAMS.crm.maxDays[d.stage]}.</div>`:""}
    ${d.lostReq?`<div class="lock" style="display:grid;gap:8px;background:var(--y-bg)"><span><strong>Pérdida por aprobar</strong> · solicitada por ${esc(userById(d.lostReq.by).name)} el ${fmtD(d.lostReq.at)}: ${esc(d.lostReq.reason)}</span>
      ${isAdmin()?`<span class="row"><button class="btn sm primary" data-act="lost-ok" data-id="${d.id}">Aprobar pérdida</button><button class="btn sm" data-act="lost-no" data-id="${d.id}">Rechazar</button></span>`:""}</div>`:""}
@@ -1925,6 +1939,7 @@ function purchCard(p){const late=pLate(p),due=pDue(p),ot=onTime(p);
    <span class="row" style="justify-content:space-between;gap:6px;flex-wrap:nowrap"><strong>#${p.num} · ${esc(p.client)}</strong><span class="pill ${p.type==="CE"?"o":"n"}">${p.type}</span></span>
    ${late?`<span class="flag warn">${FIRE} ${part?"Falta mercancía":p.status==="Solicitado"?"No ha llegado":"Venció el tiempo"}</span>`:""}
    <span class="muted" style="font-size:12px">${esc(p.items.slice(0,3).map((i,k)=>part?`${(p.recv||[])[k]||0} de ${aq(i)} ${i.unit} ${i.desc}`:`${aq(i)} ${i.unit} ${i.desc}`).join(" · "))}${p.items.length>3?` <strong>+${p.items.length-3} producto(s) más</strong>`:""}</span>
+   ${p.supplier?`<span style="font-size:12px"><span class="muted">Proveedor:</span> <strong>${esc(p.supplier)}</strong></span>`:""}
    <span class="muted" style="font-size:12px">${esc(p.branch||"Sucursal por definir")} · ${esc(userById(p.seller).name)}</span>
    ${p.value?`<span class="val">${cop(p.value)}</span>`:""}${p.po?`<span class="muted" style="font-size:12px">OC: <strong>${esc(p.po)}</strong></span>`:""}
    <span class="row" style="justify-content:space-between;gap:6px"><span class="muted num" style="font-size:12px">Se necesita ${fmtS(p.needBy)}</span>${due?`<span class="pill ${late?"r":"n"}">${P_WAIT.includes(p.status)?"Llega":"Vence"} ${fmtS(due)}</span>`:p.status==="Completado"&&ot!=null?`<span class="pill ${ot?"g":"r"}">${ot?"A tiempo":"Tarde"}</span>`:""}</span></button>`}
@@ -1933,18 +1948,18 @@ function purchCard(p){const late=pLate(p),due=pDue(p),ot=onTime(p);
 const pShown=p=>S.pTab==="mgmt"?pManaged(p):(!P_DONE.includes(p.status)||inPer(p.doneAt)||inPer(p.date));
 function pBoard(){
   const cols=P_COLS,mg=S.pTab==="mgmt";
-  const col=s=>PURCH.filter(p=>p.status===s&&(mg?pManaged(p):!P_DONE.includes(s)||inPer(p.doneAt))).sort((a,b)=>a.num-b.num);
+  const col=s=>PURCH.filter(p=>p.status===s&&pMatch(p)&&(mg?pManaged(p):!P_DONE.includes(s)||inPer(p.doneAt))).sort((a,b)=>a.num-b.num);
   return `<p class="example-note" style="margin:0">${mg?"Solo las solicitudes que tuvieron movimiento en el periodo elegido (creadas, movidas, recibidas o con novedades).":"Todo lo pendiente por completar, sin importar la fecha, más lo terminado en el periodo."} Arrastra una tarjeta a la siguiente columna o ábrela para gestionarla. En rojo con ${FIRE}, las que pasaron el tiempo de su estado (se ajusta en Parametrización).</p>
   <div class="kanban pboard">${cols.map(s=>{const ds=col(s);return `<div class="col ${s==="Rechazada"?"rej-col":s==="Entrega parcial"||s===P_CLOSED?"part-col":""}" data-pcol="${s}"><div class="col-h"><span>${s==="Rechazada"?"Rechazadas":s}</span><span class="muted">${ds.length}${!mg&&P_DONE.includes(s)?" · en el periodo":""}</span></div>${ds.map(purchCard).join("")}</div>`}).join("")}</div>`;
 }
 function pList(){
   const q=(S.pq||"").toLowerCase();
-  const list=PURCH.filter(p=>pShown(p)&&(S.pf==="all"||p.status===S.pf||p.type===S.pf||(S.pf==="late"&&pLate(p)))&&(!q||[p.client,p.clientOC,p.po,p.invBuy,userById(p.seller).name,...p.items.map(i=>i.desc+" "+i.code)].join(" ").toLowerCase().includes(q))).sort((a,b)=>b.num-a.num);
-  return `<div class="row"><input id="pq" type="search" value="${esc(S.pq||"")}" data-act="pq" placeholder="Buscar por cliente, producto, OC, factura o quien lo solicita" class="btn" style="flex:1;min-width:220px;max-width:460px">
+  const list=PURCH.filter(p=>pShown(p)&&(S.pf==="all"||p.status===S.pf||p.type===S.pf||(S.pf==="late"&&pLate(p)))&&pMatch(p)).sort((a,b)=>b.num-a.num);
+  return `<div class="row">
     <div class="seg">${[["all","Todas"],["late","Vencidas"],...P_COLS.map(s=>[s,s==="Rechazada"?"Rechazadas":s]),["CE","CE"],["SA","SA"]].map(([k,l])=>`<button class="${S.pf===k?"on":""}" data-act="pf" data-k="${k}">${l}</button>`).join("")}</div></div>
-   <div class="card scroll-x"><table><thead><tr><th>#</th><th>Creada</th><th>Se necesita</th><th>Tipo</th><th>Cliente solicitante</th><th>Sucursal</th><th>Quien lo solicita</th><th>Productos</th><th>Valor compra</th><th>Orden de compra</th><th>Llegada</th><th>Factura compra</th><th>Estado</th></tr></thead><tbody>
+   <div class="card scroll-x"><table><thead><tr><th>#</th><th>Creada</th><th>Se necesita</th><th>Tipo</th><th>Cliente solicitante</th><th>Sucursal</th><th>Quien lo solicita</th><th>Productos</th><th>Proveedor</th><th>Valor compra</th><th>Orden de compra</th><th>Llegada</th><th>Factura compra</th><th>Estado</th></tr></thead><tbody>
    ${list.map(p=>{const ot=onTime(p);return `<tr><td class="num"><button class="btn sm" data-act="open-purch" data-id="${p.id}" style="border:0;padding:0;background:none;font-weight:700">#${p.num}</button></td><td class="num">${fmtTS(p.createdAt,p.date)}</td><td class="num">${fmtS(p.needBy)}</td><td><span class="pill ${p.type==="CE"?"o":"n"}">${p.type}</span></td>
-     <td>${esc(p.client)}</td><td>${esc(p.branch||"Por definir")}</td><td>${esc(userById(p.seller).name)}</td><td>${esc(p.items.map(i=>`${aq(i)} ${i.unit} ${i.desc}`).join("; "))}</td><td class="num">${p.value?cop(p.value):"—"}</td>
+     <td>${esc(p.client)}</td><td>${esc(p.branch||"Por definir")}</td><td>${esc(userById(p.seller).name)}</td><td>${esc(p.items.map(i=>`${aq(i)} ${i.unit} ${i.desc}`).join("; "))}</td><td>${esc(p.supplier||"—")}</td><td class="num">${p.value?cop(p.value):"—"}</td>
      <td>${esc(p.po||"—")}</td><td class="num">${p.arrived?`${fmtS(p.arrived)} <span class="pill ${ot?"g":"r"}">${ot?"a tiempo":"tarde"}</span>`:p.eta?"Est. "+fmtS(p.eta):"—"}</td><td>${esc(p.invBuy||"—")}</td><td><span class="pill ${pTone[p.status]}">${p.status}</span>${pLate(p)?` <span class="flag warn" style="padding:2px 4px">${FIRE}</span>`:""}</td></tr>`}).join("")}</tbody></table>
    ${list.length?"":'<div class="empty">No hay solicitudes con esos filtros.</div>'}</div>`;
 }
@@ -1958,6 +1973,7 @@ function viewPurch(){
   <div class="kpis">${kpi("Por confirmar",n("Por confirmar"),"Esperan al Administrador Comercial o Gerencia")}${kpi("Por autorizar",n("Cotizado por autorizar"),"Cotizadas, esperan autorización")}
    ${kpi("En gestión de Compras",n("Pendiente")+n("Autorizado")+n("Solicitado")+n("Entrega parcial"),`${n("Solicitado")} esperando la llegada · ${n("Entrega parcial")} con entrega parcial`)}${kpi("Vencidas",late.length,"Pasaron el tiempo de su estado",late.length?"r":"")}
    ${kpi("Llegaron a tiempo",done.length?Math.round(ok.length/done.length*100)+"%":"—",`${ok.length} de ${done.length} completadas en el periodo`)}</div>
+  <div class="row"><input id="pq" type="search" value="${esc(S.pq||"")}" data-act="pq" placeholder="Buscar: cliente, proveedor, producto, número, OC, factura o quien lo solicita" class="btn" style="flex:1;min-width:220px;max-width:520px">${S.pq?`<span class="muted" style="font-size:13px">Mostrando solo lo que coincide con “${esc(S.pq)}”</span>`:""}</div>
   ${S.pTab==="list"?pList():pBoard()}`;
 }
 /* Notas: follow-up notes of Compras (or Producción) */
@@ -1973,7 +1989,7 @@ function pStep(p){
   if(p.status==="Por confirmar")return canConfirm()?box(`<strong>Esta solicitud espera tu confirmación.</strong>${who("Revisa los productos y la fecha. Puedes editarla antes de confirmar.")}
      <div class="row"><button class="btn primary" data-act="p-go" data-id="${p.id}" data-s="Pendiente">Confirmar</button><button class="btn" data-act="pr-edit" data-id="${p.id}">Editar</button><button class="btn" data-act="p-go" data-id="${p.id}" data-s="Rechazada">Rechazar</button></div>`,"y-bg")
     :box(who(`Espera la confirmación del Administrador Comercial o de Gerencia (${esc(confirmers().map(u=>u.name).join(", "))}).`));
-  if(p.status==="Pendiente")return canBuy()?box(`<strong>Cotizar</strong><div class="field"><label for="p-branch">Sucursal *</label><select id="p-branch"><option value="">Elige la sucursal…</option>${opts(STORES,p.branch)}</select></div><div class="field"><label for="p-val">Valor compra (COP) *</label><input id="p-val" type="number" min="0" step="1000" inputmode="numeric" value="${p.value||""}" placeholder="Ej.: 3500000"></div>
+  if(p.status==="Pendiente")return canBuy()?box(`<strong>Cotizar</strong><div class="field"><label for="p-branch">Sucursal *</label><select id="p-branch"><option value="">Elige la sucursal…</option>${opts(STORES,p.branch)}</select></div><div class="field"><label for="p-sup">Proveedor *</label><input id="p-sup" list="sup-list" value="${esc(p.supplier||"")}" placeholder="Escribe o elige el proveedor" autocomplete="off">${supDatalist()}</div><div class="field"><label for="p-val">Valor compra (COP) *</label><input id="p-val" type="number" min="0" step="1000" inputmode="numeric" value="${p.value||""}" placeholder="Ej.: 3500000"></div>
      ${who(`Hasta ${cop(PARAMS.purch.authLimit)} la autoriza el Administrador de Compras; por encima${p.type==="SA"?" (y toda solicitud de abastecimiento)":""}, Gerencia.`)}
      <div class="row"><button class="btn primary" data-act="p-go" data-id="${p.id}" data-s="Cotizado por autorizar">Enviar a autorizar</button></div>`,"y-bg"):box(who("Compras está cotizando esta solicitud."));
   if(p.status==="Cotizado por autorizar"){const by=overLimit(p)?(p.type==="SA"?"Gerencia o Superusuario (solicitud de abastecimiento)":`Gerencia o Superusuario (supera ${cop(PARAMS.purch.authLimit)})`):"el Administrador de Compras o Gerencia";
@@ -2002,24 +2018,24 @@ function openPurch(id){fixPurch();const p=PURCH.find(x=>x.id===id);if(!p)return 
    <div class="scroll-x"><table><thead><tr><th>Código</th><th>Descripción</th><th>Unidad</th><th>Solicitada</th><th>Autorizada</th><th>Recibida</th></tr></thead><tbody>${p.items.map((i,k)=>{const a=aq(i),r=+(p.recv||[])[k]||0,full=r>=a;return `<tr><td>${esc(i.code||"—")}</td><td>${esc(i.desc)}</td><td>${esc(i.unit)}</td><td class="num">${i.qty}</td><td class="num">${eq?`<input id="pq-${k}" type="number" min="0" value="${a}" data-act="p-qty" data-id="${p.id}" data-k="${k}" style="width:84px" aria-label="Cantidad autorizada de ${esc(i.desc)}">`:`<span ${a!==+i.qty?'style="color:var(--r);font-weight:700"':""}>${a}</span>`}</td><td class="num">${recv?`<span style="font-weight:700;color:var(--${full?"g":r?"accent":"r"})">${r}</span>`:'<span class="muted">—</span>'}</td></tr>`}).join("")}</tbody></table></div>
    ${eq?'<div class="muted" style="font-size:12px;margin-top:-6px">La cantidad solicitada queda fija. Puedes ajustar la autorizada: cada cambio queda en la trazabilidad en rojo.</div>':""}
    ${(p.deliveries||[]).length?`<div><div class="eyebrow" style="margin-bottom:6px">Entregas recibidas · ${p.deliveries.length}</div>${p.deliveries.map((d,n)=>`<div class="task" style="grid-template-columns:1fr auto"><div><div class="tt">${n+1}. ${fmtD(d.date)} · factura ${esc(d.inv)}</div><div class="muted" style="font-size:12px">${esc(p.items.map((i,k)=>d.qty[k]?`${d.qty[k]} ${i.unit} ${i.desc}`:"").filter(Boolean).join(", "))} · ${esc(userById(d.by).name)}</div></div><span class="num">${d.value?cop(d.value):"—"}</span></div>`).join("")}</div>`:""}
-   <div class="grid2" style="font-size:14px">${f("Valor compra",p.value?cop(p.value):"")}${f("Orden de compra",esc(p.po))}${f("Fecha de compra",p.buyDate&&fmtD(p.buyDate))}${f("Fecha estimada de llegada",p.eta&&fmtD(p.eta))}${f("Factura de compra",esc(p.invBuy))}${f("Fecha de llegada",p.arrived&&fmtD(p.arrived))}${p.invValue!=null&&p.invValue!==p.value?f("Valor facturado",`<span style="color:var(--r);font-weight:700">${cop(p.invValue)}</span>`):""}</div>
+   <div class="grid2" style="font-size:14px">${f("Proveedor",esc(p.supplier||""))}${f("Valor compra",p.value?cop(p.value):"")}${f("Orden de compra",esc(p.po))}${f("Fecha de compra",p.buyDate&&fmtD(p.buyDate))}${f("Fecha estimada de llegada",p.eta&&fmtD(p.eta))}${f("Factura de compra",esc(p.invBuy))}${f("Fecha de llegada",p.arrived&&fmtD(p.arrived))}${p.invValue!=null&&p.invValue!==p.value?f("Valor facturado",`<span style="color:var(--r);font-weight:700">${cop(p.invValue)}</span>`):""}</div>
    <div class="lock" style="background:var(--surface-2);font-size:13px">${p.accepted?"✓ Quien la solicitó aceptó la responsabilidad de esta compra al crearla.":"Sin aceptación de responsabilidad."}</div>
    <div><div class="eyebrow" style="margin-bottom:6px">Trazabilidad</div>
     ${p.history.slice().reverse().map(h=>`<div style="font-size:13px;${h.red?"color:var(--r);font-weight:700":""}"><span class="muted" style="${h.red?"color:var(--r)":""}">${h.ts?fmtTS(h.ts):fmtD(h.at)} · ${esc(userById(h.by).name)}</span> · ${esc(h.text)}</div>`).join("")}
     <div class="row" style="margin-top:8px"><input id="p-nov" placeholder="Registrar una novedad o comentario…" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><button class="btn sm" data-act="p-nov" data-id="${p.id}">Registrar</button></div></div>
-   <div class="row" style="justify-content:flex-end">${canEditP(p)?`<button class="btn" data-act="pr-edit" data-id="${p.id}">Editar</button>`:""}${isOwner(S.user)&&!P_DONE.includes(p.status)&&!["Por confirmar","Cotizado por autorizar"].includes(p.status)?`<button class="btn" data-act="p-go" data-id="${p.id}" data-s="Rechazada">Rechazar</button>`:""}${isTop(S.user)?`<button class="btn" data-act="p-del" data-id="${p.id}" style="color:var(--r)">Eliminar</button>`:""}</div>`);
+   <div class="row" style="justify-content:flex-end">${canEditP(p)?`<button class="btn" data-act="pr-edit" data-id="${p.id}">Editar</button>`:""}${isTop(S.user)&&!P_DONE.includes(p.status)&&!["Por confirmar","Cotizado por autorizar"].includes(p.status)?`<button class="btn" data-act="p-go" data-id="${p.id}" data-s="Rechazada">Rechazar</button>`:""}${isTop(S.user)?`<button class="btn" data-act="p-del" data-id="${p.id}" style="color:var(--r)">Eliminar</button>`:""}</div>`);
 }
 /* moving a request, from the board or from its sheet: one step at a time, each with its owner and required fields */
 function movePurch(p,s){
   if(!p||p.status===s)return false;
   const stop=(t,focus)=>{toast(t);if(focus){openPurch(p.id);document.getElementById(focus)?.focus()}return false};
   if(s===P_CLOSED){if(p.status==="Entrega parcial"&&canBuy()){askCloseout(p);return false}return stop(p.status==="Entrega parcial"?"La cierra el equipo de Compras o Gerencia":"Solo se cierra así una solicitud con entrega parcial")}
-  if(s==="Rechazada"){if(isOwner(S.user)&&!P_DONE.includes(p.status)||(p.status==="Por confirmar"&&canConfirm())||(p.status==="Cotizado por autorizar"&&canAuthorize(p))){askReject(p);return false}return stop("Solo quien confirma o autoriza puede rechazar la solicitud en este estado")}
+  if(s==="Rechazada"){if(isTop(S.user)&&!P_DONE.includes(p.status)||(p.status==="Por confirmar"&&canConfirm())||(p.status==="Cotizado por autorizar"&&canAuthorize(p))){askReject(p);return false}return stop("Solo quien confirma o autoriza puede rechazar la solicitud en este estado")}
   // arrivals: from Solicitado or Entrega parcial, dropping on Entrega parcial or Completado opens the arrival form
   if((s==="Entrega parcial"||s==="Completado")&&P_WAIT.includes(p.status)){if(!canBuy())return stop("La recibe el equipo de Compras");openReceive(p);return false}
   if(P_NEXT[p.status]!==s)return stop(P_NEXT[p.status]?`Desde ${p.status} solo puede pasar a ${P_NEXT[p.status]}`:`La solicitud ya está ${p.status.toLowerCase()}`);
   if(s==="Pendiente"&&!canConfirm())return stop("La confirma el Administrador Comercial o Gerencia");
-  if(s==="Cotizado por autorizar"){if(!canBuy())return stop("La cotiza el equipo de Compras");if(!p.branch)return stop("Elige la sucursal de la compra","p-branch");if(!(+p.value>0))return stop("Escribe el valor de la compra","p-val")}
+  if(s==="Cotizado por autorizar"){if(!canBuy())return stop("La cotiza el equipo de Compras");if(!p.branch)return stop("Elige la sucursal de la compra","p-branch");if(!p.supplier)return stop("Escribe el proveedor de la compra","p-sup");if(!(+p.value>0))return stop("Escribe el valor de la compra","p-val")}
   if(s==="Autorizado"&&!canAuthorize(p))return stop(p.type==="SA"?"Las solicitudes de abastecimiento las autoriza Gerencia":overLimit(p)?`Supera ${cop(PARAMS.purch.authLimit)}: la autoriza Gerencia`:"La autoriza el Administrador de Compras o Gerencia");
   if(s==="Solicitado"){if(!canBuy())return stop("La pide el equipo de Compras");if(!p.po)return stop("Escribe el número de la orden de compra","p-po");if(!p.buyDate)return stop("Escribe la fecha de compra","p-bd");if(!p.eta)return stop("Escribe la fecha estimada de llegada","p-eta")}
   if(s==="Completado"){if(!canBuy())return stop("La recibe el equipo de Compras");openReceive(p);return false}
@@ -2087,11 +2103,12 @@ async function partialCheck(){if(!READY||!S.user||!canBuy())return;const mails=[
   if(!mails.length)return;await saveNow();for(const [p,c] of mails)await partialMail(p,c);softRender()}
 /* Compras dashboard: period figures plus everything still open */
 function viewDashCmp(){
-  const rec=PURCH.filter(p=>inPer(p.date)),done=PURCH.filter(p=>p.status==="Completado"&&inPer(p.doneAt)),open=PURCH.filter(p=>!P_DONE.includes(p.status)),rej=PURCH.filter(p=>p.status==="Rechazada"&&inPer(p.doneAt)),cerr=PURCH.filter(p=>p.status===P_CLOSED&&inPer(p.doneAt));
+  const PP=PURCH.filter(supOk);
+  const rec=PP.filter(p=>inPer(p.date)),done=PP.filter(p=>p.status==="Completado"&&inPer(p.doneAt)),open=PP.filter(p=>!P_DONE.includes(p.status)),rej=PP.filter(p=>p.status==="Rechazada"&&inPer(p.doneAt)),cerr=PP.filter(p=>p.status===P_CLOSED&&inPer(p.doneAt));
   const avg=done.length?done.reduce((a,p)=>a+pAge(p),0)/done.length:null,ok=done.filter(p=>onTime(p)),nov=done.filter(p=>p.history.some(h=>h.red));
   const bySeller={};rec.forEach(p=>bySeller[p.seller]=(bySeller[p.seller]||0)+1);const maxS=Math.max(1,...Object.values(bySeller));
   const prod={};rec.forEach(p=>p.items.forEach(i=>{const k=i.desc;(prod[k]=prod[k]||{q:0,u:i.unit,n:0}).q+=i.qty;prod[k].n++}));
-  return `<div class="page-head"><div><div class="eyebrow">Compras · ${perLabel()}</div><h1>Dashboard de compras</h1></div>${periodField()}</div>
+  return `<div class="page-head"><div><div class="eyebrow">Compras · ${perLabel()}${S.pSup&&S.pSup!=="all"?" · Proveedor: "+esc(S.pSup):""}</div><h1>Dashboard de compras</h1></div><div class="row"><select data-act="p-sup-f" class="btn" aria-label="Filtrar por proveedor"><option value="all">Todos los proveedores</option>${supNames().map(n=>`<option ${normS(n)===normS(S.pSup)?"selected":""}>${esc(n)}</option>`).join("")}</select>${periodField()}</div></div>
   <div class="kpis">${kpi("Solicitudes recibidas",rec.length,`${rec.filter(p=>p.type==="CE").length} CE · ${rec.filter(p=>p.type==="SA").length} SA`)}${kpi("Completadas",done.length,`${rej.length} rechazadas · ${cerr.length} cerradas con entrega parcial`)}
    ${kpi("Llegaron a tiempo",done.length?Math.round(ok.length/done.length*100)+"%":"—",`${ok.length} de ${done.length} · fecha de llegada frente a la fecha en que se necesitaba`,done.length&&ok.length<done.length?"r":"")}
    ${kpi("Abiertas hoy",open.length,`${open.filter(pLate).length} vencidas`,open.some(pLate)?"r":"")}${kpi("Valor comprado",cop(done.reduce((a,p)=>a+(p.invValue??p.value??0),0)),"Completadas en el periodo")}
@@ -2099,6 +2116,8 @@ function viewDashCmp(){
   <div class="dash-grid">
    <div class="card c7"><h2>Solicitudes abiertas</h2>${open.sort((a,b)=>(pDue(a)||"9")<(pDue(b)||"9")?-1:1).map(p=>`<div class="task" style="grid-template-columns:1fr auto auto"><div><div class="tt">#${p.num} · ${esc(p.client)}</div><div class="muted" style="font-size:12px">${esc(p.items.map(i=>i.desc).join(", "))} · ${esc(userById(p.seller).name)}</div></div><span class="pill ${pTone[p.status]}">${p.status}</span><span class="pill ${pLate(p)?"r":"n"}">${pLate(p)?FIRE+" ":""}${pDue(p)?fmtS(pDue(p)):"—"}</span></div>`).join("")||'<div class="empty">Todo al día.</div>'}</div>
    <div class="card c5"><h2>Solicitudes por persona</h2>${Object.entries(bySeller).sort((a,b)=>b[1]-a[1]).map(([u,n])=>`<div class="hbar" style="grid-template-columns:150px 1fr 30px"><span>${esc(userById(u).name)}</span><span class="track"><span class="fill" style="display:block;width:${n/maxS*100}%"></span></span><span class="val">${n}</span></div>`).join("")||'<div class="empty">Sin solicitudes en el periodo.</div>'}</div>
+   <div class="card c12"><h2>Comprado por proveedor en el periodo</h2>${(()=>{const m={};done.concat(cerr).forEach(p=>{const k=p.supplier||"Sin proveedor";m[k]=(m[k]||0)+(+(p.invValue??p.value)||0)});const e=Object.entries(m).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1]));
+     return e.map(([k,v])=>`<div class="hbar" style="grid-template-columns:minmax(120px,200px) 1fr 120px"><span>${esc(k)}</span><span class="track"><span class="fill" style="display:block;width:${v/mx*100}%"></span></span><span class="val">${cop(v)}</span></div>`).join("")||'<div class="empty">Sin compras completadas en el periodo.</div>'})()}</div>
    <div class="card c12 scroll-x"><h2>Productos solicitados en el periodo</h2><table><thead><tr><th>Producto</th><th>Solicitudes</th><th>Cantidad</th></tr></thead><tbody>${Object.entries(prod).sort((a,b)=>b[1].q-a[1].q).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v.n}</td><td class="num">${v.q} ${esc(v.u)}</td></tr>`).join("")}</tbody></table>${Object.keys(prod).length?"":'<div class="empty">Sin solicitudes en el periodo.</div>'}</div>
   </div>`;
 }
@@ -2112,6 +2131,7 @@ function readItems(px){const v=id=>(document.getElementById(id)?.value||"").trim
 function purchForm(p){
   return `${mxLists()}<div class="grid2"><div class="field"><label for="f-store">Cliente solicitante *</label><input id="f-store" list="pf-clients" value="${esc(p?.client||"")}" placeholder="Cliente o bodega"><datalist id="pf-clients">${CLIENTS().map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div>
     ${p&&canBuy()?`<div class="field"><label for="f-branch">Sucursal</label><select id="f-branch"><option value="">Por definir</option>${opts(STORES,p.branch)}</select></div>`:""}
+    ${p&&canBuy()?`<div class="field"><label for="f-sup">Proveedor</label><input id="f-sup" list="sup-list" value="${esc(p.supplier||"")}" autocomplete="off">${supDatalist()}</div>`:""}
     <div class="field"><label for="f-user">Quien lo solicita</label><select id="f-user">${activeTeam().map(u=>`<option value="${u.id}" ${u.id===(p?.seller||S.user.id)?"selected":""}>${esc(u.name)}</option>`).join("")}</select></div>
     <div class="field"><label for="f-need">Fecha en que se necesita *</label><input id="f-need" type="date" value="${p?.needBy||""}" ${p?"":`min="${TODAY_ISO}"`}></div>
     <div class="field"><label>Tipo</label><div class="seg"><label><input type="radio" name="ptype" value="CE" ${p?.type!=="SA"?"checked":""}> Compra especial (CE)</label><label><input type="radio" name="ptype" value="SA" ${p?.type==="SA"?"checked":""}> Abastecimiento (SA)</label></div></div>
@@ -2131,8 +2151,8 @@ function submitPurch(f){const v=id=>(document.getElementById(id)?.value||"").tri
   const items=readItems("pi-");const edit=f.dataset.edit?PURCH.find(x=>x.id===f.dataset.edit):null;
   if(!v("f-store"))return toast("Escribe el cliente solicitante");if(!v("f-need"))return toast("Escribe la fecha en que se necesita la compra");if(!items.length)return toast("Agrega al menos un producto");
   if(items.some(i=>!i.qty))return toast("Escribe la cantidad de cada producto");
-  const type=document.querySelector("input[name=ptype]:checked").value,data={client:v("f-store"),branch:document.getElementById("f-branch")?v("f-branch"):(edit?.branch||""),seller:v("f-user"),needBy:v("f-need"),type,items,clientOC:v("f-oc")};
-  if(edit){const ch=[];const lbl={client:"cliente",branch:"sucursal",seller:"quien lo solicita",needBy:"fecha en que se necesita",type:"tipo",clientOC:"OC del cliente"};
+  const type=document.querySelector("input[name=ptype]:checked").value,data={client:v("f-store"),branch:document.getElementById("f-branch")?v("f-branch"):(edit?.branch||""),seller:v("f-user"),needBy:v("f-need"),type,items,clientOC:v("f-oc"),supplier:document.getElementById("f-sup")?v("f-sup"):(edit?.supplier||"")};
+  if(edit){const ch=[];const lbl={client:"cliente",branch:"sucursal",seller:"quien lo solicita",needBy:"fecha en que se necesita",type:"tipo",clientOC:"OC del cliente",supplier:"proveedor"};
     Object.keys(lbl).forEach(k=>{if(String(edit[k]??"")!==String(data[k]??""))ch.push(`${lbl[k]}: ${k==="seller"?userById(edit[k]).name+" → "+userById(data[k]).name:k==="needBy"?fmtS(edit[k])+" → "+fmtS(data[k]):(edit[k]||"—")+" → "+(data[k]||"—")}`)});
     const it=x=>x.map(i=>`${i.qty} ${i.unit} ${i.desc}`).join(", ");if(it(edit.items)!==it(items))ch.push(`productos: ${it(edit.items)} → ${it(items)}`);
     data.items=items.map((i,k)=>{const o=edit.items[k];return o&&o.desc===i.desc?{...i,qty:o.qty,...(o.auth!=null?{auth:o.auth}:{})}:i});
@@ -2374,7 +2394,8 @@ function form(k,preset={}){
      <div class="field"><label for="f-type">Tipo</label><select id="f-type">${opts(["Visita","Reunión","Videollamada"])}</select></div>
      ${now?"":`<div class="field"><label for="f-date">Fecha</label><input type="date" id="f-date" value="${preset.date&&preset.date>=TODAY_ISO?preset.date:TODAY_ISO}"></div>
      <div class="field"><label for="f-time">Hora</label><input type="time" id="f-time" value="09:00"></div>
-     <div class="field"><label for="f-user">Responsable</label><select id="f-user">${userOpts(S.user.mods.includes("com")?S.user.id:"u4")}</select></div>`}
+     <div class="field"><label for="f-user">Responsable</label><select id="f-user">${userOpts(S.user.mods.includes("com")?S.user.id:"u4")}</select></div>
+     <div class="field" style="grid-column:1/-1"><label for="f-guests">Invitados externos (correos)</label><input id="f-guests" type="text" inputmode="email" placeholder="Ej.: compras@cliente.com, gerente@cliente.com"><span class="muted" style="font-size:12px">Reciben la invitación de Outlook. Separa los correos con coma. Los usuarios de la empresa se eligen en Responsable.</span></div>`}
      <div class="field"><label for="f-tpl">Checklist</label><select id="f-tpl">${vtpls.map(t=>`<option value="${t.id}">${esc(t.name)} · ${t.items.length} puntos</option>`).join("")}</select></div></div>
      <div id="nl-w" class="card" style="display:grid;gap:10px;background:var(--surface-2)" ${preset.store&&!CLIENTS().includes(preset.store)?"":"hidden"}><div class="eyebrow">Cliente nuevo · queda creado en el CRM</div>${leadFields("nl-",{noCo:true})}</div>
      ${now?"":`<label class="row" style="gap:8px;font-size:14px"><input type="checkbox" id="f-outlook" checked> Crear evento en mi calendario de Outlook</label>`}`;
@@ -2440,12 +2461,13 @@ function submitForm(f){
     if(!CLIENTS().includes(store)){const L=readLead("nl-",f,store);if(typeof L==="string")return toast(L);
       DEALS.push(DL({...L,stage:L.ctype==="Activo"?"Ganado":"Prospecto",owner:k==="meet"?v("f-user"):S.user.id,contactStatus:"Contactado",next:"Visita",created:TODAY_ISO,moved:TODAY_ISO,
         acts:[{id:nid("a"),type:"Nota",date:TODAY_ISO,text:`Cliente creado al ${k==="meet"?"programar":"registrar"} una ${String(v("f-type")).toLowerCase()} · tipo ${L.ctype}`,by:S.user.id}]}))}
-    const e={id:nid("e"),date:k==="meet"?v("f-date"):TODAY_ISO,time:k==="meet"?v("f-time"):new Date().toTimeString().slice(0,5),store,tpl:v("f-tpl"),mtype:v("f-type"),kind:k==="meet"?"programada":"inspeccion",assignee:k==="meet"?v("f-user"):S.user.id,mods:["com"],notes:[],outlook:true};
+    const gx=parseMails(k==="meet"?v("f-guests")||"":"");if(gx.bad.length)return toast("Revisa estos correos: "+gx.bad.join(", "));
+    const e={id:nid("e"),date:k==="meet"?v("f-date"):TODAY_ISO,time:k==="meet"?v("f-time"):new Date().toTimeString().slice(0,5),store,tpl:v("f-tpl"),mtype:v("f-type"),kind:k==="meet"?"programada":"inspeccion",assignee:k==="meet"?v("f-user"):S.user.id,mods:["com"],notes:[],outlook:true,...(gx.ok.length?{guests:gx.ok}:{})};
     closeSheet();
     if(k==="meet-now"){startRun(e);return}
     EVENTS.push(e);const deal=DEALS.find(d=>d.client===e.store);if(deal)deal.next=`${e.mtype} ${fmtD(e.date).replace(" 2026","")}`;
     S.sel=e.date;S.month=new Date(parse(S.sel).getFullYear(),parse(S.sel).getMonth(),1);S.view="cal";renderApp();
-    toast(`${e.mtype} programada · creada en Outlook`);return}
+    toast(`${e.mtype} programada · creada en Outlook${e.guests?` · invitación a ${e.guests.length} externo(s)`:""}`);return}
   if(k==="count"){if(!v("f-tpl"))return toast("Primero crea una lista de conteo en Auditorías");const e={id:nid("e"),date:f.dataset.date||TODAY_ISO,store:v("f-store"),tpl:v("f-tpl"),kind:"inspeccion",assignee:S.user.id,mods:[tplById(v("f-tpl")).mod],notes:[],outlook:true};closeSheet();startRun(e);return}
   if(k==="audit-now"){const e={id:nid("e"),date:f.dataset.date||TODAY_ISO,store:v("f-store"),aisle:v("f-aisle")||undefined,tpl:v("f-tpl"),kind:"inspeccion",assignee:S.user.id,mods:[tplById(v("f-tpl")).mod],notes:[],outlook:true};closeSheet();startRun(e);return}
   if(k==="sched"){if(f.dataset.from){const o=EVENTS.find(x=>x.id===f.dataset.from);o.resched=true;(o.log=o.log||[]).push({by:S.user.id,at:TODAY_ISO,text:"Reprogramada para el "+fmtD(v("f-date"))})}const mods=MODULES.filter(m=>document.getElementById("fv-"+m.id).checked).map(m=>m.id);
@@ -2551,6 +2573,7 @@ document.addEventListener("click",ev=>{
    case"open-purch":if(DRAG_DONE){DRAG_DONE=false;break}openPurch(el.dataset.id);break;
    case"p-go":{const p=PURCH.find(x=>x.id===el.dataset.id),g=id=>document.getElementById(id);
      if(g("p-branch")&&g("p-branch").value!==p.branch){if(p.branch||g("p-branch").value)pLog(p,`Sucursal: ${p.branch||"por definir"} → ${g("p-branch").value||"por definir"}`);p.branch=g("p-branch").value}
+     if(g("p-sup")){const sv=g("p-sup").value.trim();if(sv!==(p.supplier||"")){if(p.supplier||sv)pLog(p,`Proveedor: ${p.supplier||"por definir"} → ${sv||"por definir"}`);p.supplier=sv}}
      if(g("p-val"))p.value=Math.max(0,+g("p-val").value||0);if(g("p-po"))p.po=g("p-po").value.trim();if(g("p-bd"))p.buyDate=g("p-bd").value;if(g("p-eta"))p.eta=g("p-eta").value;
      if(movePurch(p,el.dataset.s)){toast(`Solicitud #${p.num}: ${p.status}`);openPurch(p.id);renderApp()}break}
    case"pr-edit":closeSheet();form("purch",{edit:el.dataset.id});break;
@@ -2812,7 +2835,8 @@ const SPACE={name:"JE-CONTROL Datos",nick:"jecontrol-datos",folder:"JE-CONTROL-d
 const OWNER_EMAIL="auditor@distribuidorafc.com";
 const IVAN={name:"Iván Amaya",email:"ivan.amaya@distribuidorafc.com"};
 let MSAL=null,ACCOUNT=null,ME=null,READY=false,SYNCING=false,SAVE_T=null,LAST_SAVE=null,SYNC_ERR=null,QUIET=false;
-const ARRAYS={EVENTS,TASKS,DEALS,PURCH,NOTES,INCIDENTS,PERMISOS,NOMINA,TEAM,TEMPLATES,PORDERS,PRODS};
+const SUPPLIERS=[];
+const ARRAYS={EVENTS,TASKS,DEALS,PURCH,NOTES,INCIDENTS,PERMISOS,NOMINA,TEAM,TEMPLATES,PORDERS,PRODS,SUPPLIERS};
 const OBJECTS={HOURS,MALLAS,GOALS,EVAL,CRM:PARAMS.crm,PURCHP:PARAMS.purch,TASKP:PARAMS.tasks,SITES};
 const COLS=[...Object.keys(ARRAYS),"config"];
 const DEFAULTS=Object.fromEntries(["EVAL","CRM","PURCHP","TASKP"].map(k=>[k,JSON.parse(JSON.stringify(OBJECTS[k]))]));
@@ -2924,6 +2948,8 @@ async function outlookUpsert(e){
     const body={subject:`${what} · ${e.store}`,body:{contentType:"text",content:`JE - CONTROL · ${tpl.name} · Responsable: ${who.name}`},
       start:{dateTime:`${e.date}T${t0}:00`,timeZone:"SA Pacific Standard Time"},end:{dateTime:`${e.date}T${t1}:00`,timeZone:"SA Pacific Standard Time"},location:{displayName:e.store},categories:["JE - CONTROL"]};
     if(who.email&&who.email.toLowerCase()!==ME.email)body.attendees=[{emailAddress:{address:who.email,name:who.name},type:"required"}];
+    // people outside the company invited to the meeting
+    if(e.guests?.length){body.attendees=[...(body.attendees||[]),...e.guests.map(a=>({emailAddress:{address:a},type:"required"}))];body.body.content+=`\nInvitados: ${e.guests.join(", ")}`}
     if(e.outlookId)await graph(`/me/events/${e.outlookId}`,{method:"PATCH",body:JSON.stringify(body)});
     else{const r=await graph("/me/events",{method:"POST",body:JSON.stringify(body)});e.outlookId=r.id}
     scheduleSave();toast(`Agendado en Outlook: ${what} · ${e.store}`);
@@ -2942,6 +2968,207 @@ async function outlookNotice(subject,who){
 async function outlookDelete(e){if(!READY||!e.outlookId)return;try{await graph(`/me/events/${e.outlookId}`,{method:"DELETE"})}catch(err){console.warn("No se borró de Outlook",err)}}
 {const _rv=renderView;renderView=function(){_rv();scheduleSave()}}
 {const _rv2=renderView;renderView=function(){_rv2();pdfButton()}}
+/* ---------- search, supplier helpers and CRM Standby ---------- */
+const normS=x=>String(x??"").trim().toLowerCase();
+const okMail=x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x);
+const parseMails=str=>{const all=String(str||"").split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return{ok:[...new Set(all.filter(okMail))],bad:all.filter(x=>!okMail(x))}};
+const canSup=()=>isTop(S.user)||isAdminOf(S.user,"cmp");
+function supNames(){const m=new Map();SUPPLIERS.forEach(s=>m.set(normS(s.name),s.name));PURCH.forEach(p=>{if(p.supplier&&!m.has(normS(p.supplier)))m.set(normS(p.supplier),p.supplier)});return [...m.values()].sort((a,b)=>a.localeCompare(b,"es"))}
+const supDatalist=()=>`<datalist id="sup-list">${supNames().map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
+const supOk=p=>!S.pSup||S.pSup==="all"||normS(p.supplier)===normS(S.pSup);
+// one word filters the purchases board, the list and "Gestión del mes"
+const pMatch=p=>{const q=normS(S.pq);if(!q)return true;return ["#"+p.num,p.client,p.supplier,p.clientOC,p.po,p.invBuy,p.branch,p.status,p.type,userById(p.seller).name,...p.items.map(i=>i.desc+" "+(i.code||""))].join(" ").toLowerCase().includes(q)};
+// and the CRM pipeline and client list
+const dealMatch=d=>{const q=normS(S.crmQ);if(!q)return true;const dg=q.replace(/\D/g,"");
+  return [d.client,d.tradeName,d.contact,d.cargo,d.email,d.address,d.next,d.stage,d.ctype,d.rating,(d.products||[]).join(" "),userById(d.owner).name,...(d.acts||[]).map(a=>a.text)].join(" ").toLowerCase().includes(q)||(dg.length>=3&&[d.nit,d.phone].some(x=>String(x||"").replace(/\D/g,"").includes(dg)))};
+function askStandby(d){
+  sheet(`<div class="sheet-h"><div><div class="eyebrow">${d.standby?"Cambiar fecha de Standby":"Pasar a Standby"}</div><h2>${esc(d.client)}</h2><div class="muted" style="font-size:13px">No se pone en rojo ni pasa a Freezer. Ese día vuelve a <strong>${esc(d.stage)}</strong> y se crea una tarea para ${esc(userById(d.owner).name)}.</div></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
+   <form id="f" data-k="standby" data-id="${d.id}" style="display:grid;gap:12px"><div class="field"><label for="sb-until">¿Cuándo pidió el cliente que lo contactemos? *</label><input id="sb-until" type="date" min="${addDays(TODAY_ISO,1)}" value="${d.standby?.until||""}" required></div>
+   <div class="field"><label for="sb-reason">Qué dijo el cliente *</label><textarea id="sb-reason" rows="3" required placeholder="Ej.: renueva contrato con su proveedor en marzo; llamar a mediados de febrero">${esc(d.standby?.reason||"")}</textarea></div>
+   <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary" type="submit">${d.standby?"Guardar fecha":"Pasar a Standby"}</button></div></form>`);
+}
+// on the agreed date the deal goes back to its stage with a task for its executive
+async function crmStandbyCheck(){if(!READY||!S.user)return;let n=0;
+  DEALS.filter(d=>isOpen(d)&&d.standby&&d.standby.until<=TODAY_ISO&&(d.owner===S.user.id||(isTop(S.user)&&d.standby.until<TODAY_ISO))).forEach(d=>{const sb=d.standby;delete d.standby;d.moved=TODAY_ISO;
+    d.acts.push({id:nid("a"),type:"Etapa",date:TODAY_ISO,text:`Standby → ${d.stage}: llegó la fecha pactada (${fmtD(sb.until)}) para contactar al cliente`,by:S.user.id});
+    TASKS.unshift(TK(`Contactar a ${d.client}: pidió que lo contactáramos el ${fmtS(sb.until)}`,d.client,d.owner,TODAY_ISO,"com","Standby del CRM",{createdAt:TODAY_ISO}));n++});
+  if(n){await saveNow();softRender();toast(`${n} negocio(s) salieron de Standby: revisa las tareas`)}}
+
+/* ---------- Negociaciones proveedores: conditions, monthly minimum quotas, goals, meetings and notes for each supplier ---------- */
+const MES3=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const ymLabel=ym=>{const[y,m]=ym.split("-");return `${MES3[+m-1]} ${y}`};
+const ymAdd=(ym,n)=>{let[y,m]=ym.split("-").map(Number);m+=n;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return `${y}-${String(m).padStart(2,"0")}`};
+const supLog=(s,text)=>(s.history=s.history||[]).push({at:TODAY_ISO,by:S.user.id,text});
+// bought from the supplier in a month inside JE - CONTROL: each delivery's invoiced value, or the purchase value when it closed
+function supApp(s,ym){let t=0;PURCH.filter(p=>p.supplier&&normS(p.supplier)===normS(s.name)&&p.status!=="Rechazada").forEach(p=>{const dv=(p.deliveries||[]).filter(d=>+d.value>0);
+  if(dv.length)dv.forEach(d=>{if((d.date||d.at||"").slice(0,7)===ym)t+=+d.value});
+  else if(["Completado",P_CLOSED].includes(p.status)&&(p.arrived||p.doneAt||"").slice(0,7)===ym)t+=+(p.invValue||p.value)||0});return t}
+const supQuota=(s,ym)=>{const q=s.quotas?.[ym]?.quota;return q!=null&&q!==""?+q:(+s.baseQuota||0)};
+const supManual=(s,ym)=>{const v=s.quotas?.[ym]?.manual;return v!=null&&v!==""?+v:null};
+const supReal=(s,ym)=>supManual(s,ym)??supApp(s,ym);
+function supProj(s,ym){const r=supReal(s,ym);if(ym!==TODAY_ISO.slice(0,7))return r;const[y,m]=ym.split("-").map(Number),dim=new Date(y,m,0).getDate(),day=+TODAY_ISO.slice(8,10);return Math.round(r/day*dim)}
+const pctTxt=(a,b)=>b?Math.round(a/b*100)+"%":"—";
+const supBar=(r,q)=>`<span class="sbar"><span style="width:${q?Math.min(100,r/q*100):0}%;background:var(--${q&&r>=q?"g":q&&r>=q*0.7?"y-bar":"r-bar"})"></span></span>`;
+const SUPL={name:"nombre",nit:"NIT",contact:"contacto",cargo:"cargo",phone:"teléfono",email:"correo",categories:"categorías",brands:"marcas",owner:"responsable",status:"estado",baseQuota:"cuota base"};
+const CONDL={payTerm:"plazo de pago (días)",discount:"descuento comercial (%)",ppDiscount:"descuento pronto pago",rebate:"rebate / bonificación",minOrder:"pedido mínimo",leadTime:"tiempo de entrega (días)",freight:"fletes",returns:"devoluciones y averías",validUntil:"vigencia",other:"otras condiciones"};
+function viewSuppliers(){if(!canSup())return '<div class="empty">Esta sección es solo para Gerencia y los administradores de Compras.</div>';
+  const ym=S.supM||TODAY_ISO.slice(0,7),q=normS(S.supQ);
+  const list=SUPPLIERS.filter(s=>!q||[s.name,s.nit,s.contact,s.categories,s.brands,s.status,userById(s.owner)?.name].join(" ").toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,"es"));
+  const act=SUPPLIERS.filter(s=>s.status!=="Inactivo"),Q=act.reduce((a,s)=>a+supQuota(s,ym),0),R=act.reduce((a,s)=>a+supReal(s,ym),0);
+  const meets=SUPPLIERS.flatMap(s=>(s.meetings||[]).filter(m=>(m.date||"").slice(0,7)===ym)),goals=SUPPLIERS.flatMap(s=>(s.goals||[]).filter(g=>!g.done));
+  const under=act.filter(s=>supQuota(s,ym)&&supProj(s,ym)<supQuota(s,ym));
+  return `<div class="page-head"><div><div class="eyebrow">${S.mod==="cmp"?"Compras":"Comercial"} · ${ymLabel(ym)}</div><h1>Negociaciones proveedores</h1></div>
+   <div class="row"><label class="row" style="gap:6px;font-size:13px">Mes<input type="month" value="${ym}" data-act="sup-m" class="btn sm"></label><button class="btn primary" data-act="sup-new">Nuevo proveedor</button></div></div>
+   <div class="row"><input id="sup-q" type="search" value="${esc(S.supQ||"")}" data-act="sup-q" placeholder="Buscar: proveedor, NIT, contacto, categoría o marca" class="btn" style="flex:1;min-width:220px;max-width:520px"><span class="muted" style="font-size:13px">${list.length} de ${SUPPLIERS.length}</span></div>
+   <div class="kpis">${kpi("Proveedores activos",act.length,`${SUPPLIERS.filter(s=>s.status==="En negociación").length} en negociación`)}${kpi("Cuota mínima del mes",cop(Q),"Suma de los proveedores activos")}
+    ${kpi("Comprado en el mes",cop(R),`Cumplimiento ${pctTxt(R,Q)}`)}${kpi("Bajo la cuota",under.length,"Su proyección no alcanza la cuota",under.length?"r":"")}
+    ${kpi("Reuniones del mes",meets.length,`${meets.filter(m=>m.status==="Realizada").length} realizadas`)}${kpi("Metas abiertas",goals.length,`${goals.filter(g=>g.due&&g.due<TODAY_ISO).length} vencidas`,goals.some(g=>g.due&&g.due<TODAY_ISO)?"r":"")}</div>
+   <div class="card scroll-x"><table><thead><tr><th>Proveedor</th><th>Estado</th><th>Responsable</th><th>Cuota del mes</th><th>Comprado</th><th style="min-width:140px">Cumplimiento</th><th>Proyección</th><th>Próxima reunión</th><th>Metas abiertas</th></tr></thead><tbody>
+   ${list.map(s=>{const qq=supQuota(s,ym),r=supReal(s,ym),pj=supProj(s,ym),nm=(s.meetings||[]).filter(m=>m.status==="Programada"&&m.date>=TODAY_ISO).sort((a,b)=>a.date<b.date?-1:1)[0];
+     return `<tr><td><button class="btn sm" data-act="sup-open" data-id="${s.id}" style="border:0;padding:0;background:none;font-weight:700;text-align:left">${esc(s.name)}</button><div class="muted" style="font-size:12px">${esc(s.categories||"")}</div></td><td><span class="pill ${s.status==="Activo"?"g":s.status==="Inactivo"?"n":"y"}">${esc(s.status||"Activo")}</span></td><td>${esc(s.owner?userById(s.owner).name:"—")}</td>
+      <td class="num">${qq?cop(qq):"—"}</td><td class="num">${cop(r)}${supManual(s,ym)!=null?' <span class="muted" style="font-size:11px">manual</span>':""}</td><td>${supBar(r,qq)}<span class="muted" style="font-size:12px">${pctTxt(r,qq)}</span></td><td class="num" ${qq&&pj<qq?'style="color:var(--r);font-weight:700"':""}>${cop(pj)}</td><td class="num">${nm?fmtS(nm.date):"—"}</td><td class="num">${(s.goals||[]).filter(g=>!g.done).length}</td></tr>`}).join("")}</tbody></table>
+   ${list.length?"":`<div class="empty">${SUPPLIERS.length?"Ningún proveedor coincide con la búsqueda.":"Todavía no hay proveedores. Usa “Nuevo proveedor” para crear el primero."}</div>`}</div>
+   <p class="example-note" style="margin:0">Comprado = lo registrado en las solicitudes de compra de la app con ese proveedor, o el valor manual del mes cuando se escribe. La proyección estima el cierre del mes actual al ritmo de compra que lleva.</p>`;
+}
+function openSup(id){const s=SUPPLIERS.find(x=>x.id===id);if(!s)return closeSheet();const ym=TODAY_ISO.slice(0,7),ed=canSup(),c=s.cond||{};
+  const prev=document.querySelector(".sheet"),keep=prev&&prev.dataset.sup===id?prev.scrollTop:0;
+  const f=(l,v)=>`<div><div class="eyebrow">${l}</div><div>${v||"—"}</div></div>`,inp="sup-in";
+  const months=[...Array(12)].map((_,i)=>ymAdd(ym,i-6));
+  const q=supQuota(s,ym),r=supReal(s,ym),pj=supProj(s,ym);
+  const yr=[...Array(+ym.slice(5,7))].map((_,i)=>`${ym.slice(0,4)}-${String(i+1).padStart(2,"0")}`),yQ=yr.reduce((a,m)=>a+supQuota(s,m),0),yR=yr.reduce((a,m)=>a+supReal(s,m),0);
+  const buys=PURCH.filter(p=>p.supplier&&normS(p.supplier)===normS(s.name)).sort((a,b)=>b.num-a.num);
+  const meets=(s.meetings||[]).slice().sort((a,b)=>(b.date+(b.time||""))<(a.date+(a.time||""))?-1:1);
+  sheet(`<div class="sheet-h"><div><div class="eyebrow">Negociación con proveedor · ${esc(s.status||"Activo")}</div><h2>${esc(s.name)}</h2>
+     <div class="muted" style="font-size:13px">NIT ${esc(s.nit||"—")} · ${esc(s.contact||"Sin contacto")}${s.cargo?" ("+esc(s.cargo)+")":""}${s.phone?` · <span style="user-select:all">${esc(s.phone)}</span>`:""}${s.email?` · <span style="user-select:all">${esc(s.email)}</span>`:""}</div>
+     <div class="muted" style="font-size:13px">${esc(s.categories||"Sin categorías")}${s.brands?" · Marcas: "+esc(s.brands):""} · Responsable: ${esc(s.owner?userById(s.owner).name:"—")}</div></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
+   <div class="kpis">${kpi(`Cuota ${ymLabel(ym)}`,q?cop(q):"—","Cuota mínima del mes")}${kpi("Comprado",cop(r),supManual(s,ym)!=null?"Valor manual del mes":"Compras registradas en la app")}${kpi("Cumplimiento",pctTxt(r,q),q?`Faltan ${cop(Math.max(0,q-r))}`:"Sin cuota",q?(r>=q?"g":"r"):"")}${kpi("Proyección del mes",cop(pj),q?(pj>=q?"Alcanza la cuota":"No alcanza la cuota"):"Sin cuota",q&&pj<q?"r":"")}</div>
+   <div class="card" style="display:grid;gap:10px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Condiciones comerciales</h2>${ed?`<button class="btn sm" data-act="sup-cond" data-id="${s.id}">Editar condiciones</button>`:""}</div>
+    <div class="grid2" style="font-size:14px">${f("Plazo de pago",c.payTerm?c.payTerm+" días":"")}${f("Descuento comercial",c.discount?c.discount+" %":"")}${f("Descuento pronto pago",esc(c.ppDiscount||""))}${f("Rebate / bonificación",esc(c.rebate||""))}${f("Pedido mínimo",esc(c.minOrder||""))}${f("Tiempo de entrega",c.leadTime?c.leadTime+" días":"")}${f("Fletes",esc(c.freight||""))}${f("Devoluciones y averías",esc(c.returns||""))}${f("Vigentes hasta",c.validUntil?fmtD(c.validUntil):"")}</div>
+    ${c.other?`<div style="font-size:14px;white-space:pre-wrap"><div class="eyebrow">Otras condiciones</div>${esc(c.other)}</div>`:""}
+    ${c.validUntil&&c.validUntil<TODAY_ISO?`<div class="flag warn">Las condiciones vencieron el ${fmtD(c.validUntil)}: hay que renegociar.</div>`:""}</div>
+   <div class="card scroll-x" style="display:grid;gap:8px"><h2 style="margin:0">Cuotas mínimas y cumplimiento</h2>
+    <table><thead><tr><th>Mes</th><th>Cuota mínima</th><th>Compras en la app</th><th>Valor manual</th><th>Real</th><th style="min-width:130px">Cumplimiento</th></tr></thead><tbody>
+    ${months.map(m=>{const qq=supQuota(s,m),ap=supApp(s,m),mn=supManual(s,m),rr=mn??ap,past=m<=ym;return `<tr ${m===ym?'style="background:var(--accent-soft)"':""}><td>${ymLabel(m)}${m===ym?" · actual":""}</td>
+      <td>${ed?`<input id="sq-${m}" type="number" min="0" step="100000" value="${s.quotas?.[m]?.quota??""}" placeholder="${s.baseQuota?"Base "+cop(+s.baseQuota):"0"}" style="width:140px" aria-label="Cuota de ${ymLabel(m)}">`:qq?cop(qq):"—"}</td>
+      <td class="num">${past?cop(ap):"—"}</td><td>${ed&&past?`<input id="sm-${m}" type="number" min="0" step="10000" value="${mn??""}" placeholder="Opcional" style="width:130px" aria-label="Valor manual de ${ymLabel(m)}">`:mn!=null?cop(mn):"—"}</td>
+      <td class="num">${past?cop(rr):"—"}</td><td>${past?`${supBar(rr,qq)}<span class="muted" style="font-size:12px">${pctTxt(rr,qq)}${m===ym?" · proyección "+cop(supProj(s,m)):""}</span>`:""}</td></tr>`}).join("")}</tbody></table>
+    ${ed?`<div class="row" style="justify-content:space-between"><span class="muted" style="font-size:12px">Cuota vacía = cuota base (${s.baseQuota?cop(+s.baseQuota):"sin cuota base"}). El valor manual reemplaza lo de la app cuando hubo compras por fuera.</span><button class="btn sm primary" data-act="sup-quota" data-id="${s.id}">Guardar cuotas</button></div>`:""}
+    <div class="muted" style="font-size:13px">Acumulado ${ym.slice(0,4)} hasta ${ymLabel(ym)}: cuota ${cop(yQ)} · real ${cop(yR)} · cumplimiento ${pctTxt(yR,yQ)}</div></div>
+   <div class="card" style="display:grid;gap:8px"><h2 style="margin:0">Metas de la negociación</h2>
+    ${(s.goals||[]).map(g=>`<label class="row" style="gap:8px;flex-wrap:nowrap;font-size:14px"><input type="checkbox" data-act="sup-goal" data-id="${s.id}" data-g="${g.id}" ${g.done?"checked":""} ${ed?"":"disabled"} style="width:18px;height:18px;flex:none"><span style="flex:1;${g.done?"text-decoration:line-through;color:var(--muted)":""}">${esc(g.text)}</span>${g.due?`<span class="pill ${!g.done&&g.due<TODAY_ISO?"r":g.done?"g":"n"}">${fmtS(g.due)}</span>`:""}</label>`).join("")||'<div class="muted" style="font-size:14px">Sin metas.</div>'}
+    ${ed?`<div class="row"><input id="sg-text" class="${inp}" placeholder="Ej.: lograr plazo de 60 días, exclusividad en una línea…"><input id="sg-due" type="date" class="${inp}" style="flex:none;width:auto" aria-label="Fecha límite"><button class="btn sm" data-act="sup-goal-add" data-id="${s.id}">Agregar meta</button></div>`:""}</div>
+   <div class="card" style="display:grid;gap:8px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Reuniones</h2>${ed?`<span class="row" style="gap:6px"><button class="btn sm primary" data-act="sup-meet" data-id="${s.id}" data-mode="plan">Programar reunión</button><button class="btn sm" data-act="sup-meet" data-id="${s.id}" data-mode="done">Registrar reunión</button></span>`:""}</div>
+    ${meets.map(m=>`<div class="task" style="grid-template-columns:1fr auto;align-items:start"><div><div class="tt">${fmtD(m.date)}${m.time?" · "+m.time:""} · ${esc(m.topic||"Reunión")} <span class="pill ${m.status==="Realizada"?"g":m.date<TODAY_ISO?"r":"b"}">${m.status==="Programada"&&m.date<TODAY_ISO?"Sin registrar":m.status}</span></div>
+      <div class="muted" style="font-size:12px">${esc([m.mode,m.place,(m.internal||[]).map(x=>userById(x).name).join(", "),(m.external||[]).join(", "),m.attendees].filter(Boolean).join(" · "))}</div>
+      ${m.agreements?`<div style="font-size:14px;margin-top:4px;white-space:pre-wrap"><strong>Acuerdos:</strong> ${esc(m.agreements)}</div>`:""}${m.nextSteps?`<div style="font-size:14px;white-space:pre-wrap"><strong>Próximos pasos:</strong> ${esc(m.nextSteps)}</div>`:""}</div>
+      ${ed&&m.status==="Programada"?`<button class="btn sm" data-act="sup-meet" data-id="${s.id}" data-mode="done" data-m="${m.id}">Registrar acuerdos</button>`:""}</div>`).join("")||'<div class="muted" style="font-size:14px">Sin reuniones.</div>'}</div>
+   <div class="card" style="display:grid;gap:8px"><h2 style="margin:0">Notas</h2>
+    ${ed?`<div class="row"><input id="sn-text" class="${inp}" placeholder="Escribe una nota de la negociación…"><button class="btn sm" data-act="sup-note" data-id="${s.id}">Agregar</button></div>`:""}
+    ${(s.notes||[]).slice().reverse().map(n=>`<div style="font-size:14px"><span class="muted" style="font-size:12px">${fmtD(n.date)} · ${esc(userById(n.by).name)}</span><div style="white-space:pre-wrap">${esc(n.text)}</div></div>`).join("")||'<div class="muted" style="font-size:14px">Sin notas.</div>'}</div>
+   <div class="card scroll-x"><h2>Solicitudes de compra con este proveedor · ${buys.length}</h2>${buys.length?`<table><thead><tr><th>#</th><th>Fecha</th><th>Cliente solicitante</th><th>Estado</th><th>Valor</th></tr></thead><tbody>${buys.slice(0,40).map(p=>`<tr><td><button class="btn sm" data-act="open-purch" data-id="${p.id}" style="border:0;padding:0;background:none;font-weight:700">#${p.num}</button></td><td class="num">${fmtS(p.date)}</td><td>${esc(p.client)}</td><td><span class="pill ${pTone[p.status]}">${p.status}</span></td><td class="num">${cop(+(p.invValue||p.value)||0)}</td></tr>`).join("")}</tbody></table>`:'<div class="muted" style="font-size:14px">Aún no hay solicitudes con este proveedor. Compras lo elige al cotizar.</div>'}</div>
+   <details><summary class="eyebrow" style="cursor:pointer">Historial de cambios · ${(s.history||[]).length}</summary>${(s.history||[]).slice().reverse().map(h=>`<div style="font-size:13px;margin-top:4px"><span class="muted">${fmtD(h.at)} · ${esc(userById(h.by).name)}</span> · ${esc(h.text)}</div>`).join("")}</details>
+   <div class="row" style="justify-content:flex-end">${ed?`<button class="btn" data-act="sup-edit" data-id="${s.id}">Editar datos</button>`:""}${isOwner(S.user)?`<button class="btn" data-act="sup-del" data-id="${s.id}" style="color:var(--r)">Eliminar proveedor</button>`:""}</div>`);
+  const sh=document.querySelector(".sheet");if(sh){sh.dataset.sup=id;sh.scrollTop=keep}
+}
+function supForm(s){const x=s||{status:"Activo",owner:S.user.id},fld=(id,l,v,t="text",ph="")=>`<div class="field"><label for="${id}">${l}</label><input id="${id}" type="${t}" value="${esc(v??"")}" placeholder="${ph}"></div>`;
+  sheet(`<div class="sheet-h"><div><div class="eyebrow">Negociaciones proveedores</div><h2>${s?"Editar "+esc(s.name):"Nuevo proveedor"}</h2></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
+   <form id="f" data-k="sup-save" data-id="${s?.id||""}" style="display:grid;gap:12px"><div class="grid2">
+    ${fld("su-name","Proveedor *",x.name,"text","Razón social o nombre comercial")}${fld("su-nit","NIT",x.nit)}${fld("su-contact","Contacto",x.contact)}${fld("su-cargo","Cargo",x.cargo)}${fld("su-phone","Teléfono / celular",x.phone,"tel")}${fld("su-email","Correo",x.email,"email")}
+    ${fld("su-cat","Categorías que nos vende",x.categories,"text","Ej.: desechables, empaques")}${fld("su-brands","Marcas",x.brands)}
+    <div class="field"><label for="su-owner">Responsable de la negociación</label><select id="su-owner">${activeTeam().filter(u=>isTop(u)||u.mods.includes("cmp")||u.mods.includes("com")).map(u=>`<option value="${u.id}" ${u.id===x.owner?"selected":""}>${esc(u.name)}</option>`).join("")}</select></div>
+    <div class="field"><label for="su-status">Estado</label><select id="su-status">${opts(["Activo","En negociación","Inactivo"],x.status||"Activo")}</select></div>
+    ${fld("su-quota","Cuota mínima mensual base (COP)",x.baseQuota||"","number","Se usa en los meses sin cuota propia")}</div>
+   <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary" type="submit">${s?"Guardar":"Crear proveedor"}</button></div></form>`);
+}
+function condForm(s){const c=s.cond||{},fld=(id,l,v,t="text",ph="")=>`<div class="field"><label for="${id}">${l}</label><input id="${id}" type="${t}" value="${esc(v??"")}" placeholder="${ph}"></div>`;
+  sheet(`<div class="sheet-h"><div><div class="eyebrow">Condiciones comerciales</div><h2>${esc(s.name)}</h2></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
+   <form id="f" data-k="sup-cond" data-id="${s.id}" style="display:grid;gap:12px"><div class="grid2">
+    ${fld("co-payTerm","Plazo de pago (días)",c.payTerm,"number","Ej.: 60")}${fld("co-discount","Descuento comercial (%)",c.discount,"number","Ej.: 5")}${fld("co-ppDiscount","Descuento pronto pago",c.ppDiscount,"text","Ej.: 2% a 15 días")}${fld("co-rebate","Rebate / bonificación",c.rebate,"text","Ej.: 1% trimestral si se cumple la cuota")}
+    ${fld("co-minOrder","Pedido mínimo",c.minOrder,"text","Ej.: $3.000.000 o 20 cajas")}${fld("co-leadTime","Tiempo de entrega (días)",c.leadTime,"number")}${fld("co-freight","Fletes",c.freight,"text","Ej.: a cargo del proveedor desde $5M")}${fld("co-returns","Devoluciones y averías",c.returns)}
+    ${fld("co-validUntil","Vigentes hasta",c.validUntil,"date")}</div>
+    <div class="field"><label for="co-other">Otras condiciones</label><textarea id="co-other" rows="3">${esc(c.other||"")}</textarea></div>
+   <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary" type="submit">Guardar condiciones</button></div></form>`);
+}
+function meetSupForm(s,mode,mid){const m=mid?(s.meetings||[]).find(x=>x.id===mid):null,plan=mode==="plan";
+  sheet(`<div class="sheet-h"><div><div class="eyebrow">${plan?"Programar reunión":"Registrar reunión"} · ${esc(s.name)}</div><h2>${plan?"Nueva reunión":m?esc(m.topic):"Reunión realizada"}</h2></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
+   <form id="f" data-k="sup-meet" data-id="${s.id}" data-mode="${mode}" data-m="${m?.id||""}" style="display:grid;gap:12px">
+    <div class="grid2"><div class="field"><label for="smf-date">Fecha *</label><input id="smf-date" type="date" value="${m?.date||TODAY_ISO}" ${plan?`min="${TODAY_ISO}"`:""} required></div>
+     ${plan?`<div class="field"><label for="smf-time">Hora</label><input id="smf-time" type="time" value="09:00"></div><div class="field"><label for="smf-dur">Duración</label><select id="smf-dur"><option value="30">30 min</option><option value="60" selected>1 hora</option><option value="90">1 hora 30</option><option value="120">2 horas</option></select></div>
+     <div class="field"><label for="smf-mode">Modalidad</label><select id="smf-mode">${opts(["Presencial","Videollamada","Llamada"],"Presencial")}</select></div>`:""}
+     <div class="field" style="grid-column:1/-1"><label for="smf-topic">Tema${plan?" *":""}</label><input id="smf-topic" value="${esc(m?.topic||"")}" placeholder="Ej.: renegociar plazo y cuota 2027"></div>
+     ${plan?`<div class="field" style="grid-column:1/-1"><label for="smf-place">Lugar o enlace</label><input id="smf-place"></div>`:""}</div>
+    ${plan?`<div class="field"><label>Asistentes de la empresa</label><div class="assign-box">${activeTeam().filter(u=>u.email).map(u=>`<label><input type="checkbox" name="smf-int" value="${u.id}" ${u.id===S.user.id?"checked":""}> ${esc(u.name)}</label>`).join("")}</div></div>
+     <div class="field"><label for="smf-ext">Invitados externos (correos)</label><input id="smf-ext" type="text" inputmode="email" value="${esc(s.email||"")}" placeholder="Ej.: ventas@proveedor.com, gerente@proveedor.com"><span class="muted" style="font-size:12px">Reciben la invitación de Outlook. Separa los correos con coma.</span></div>
+     <label class="row" style="gap:8px;font-size:14px"><input type="checkbox" id="smf-outlook" checked> Crear la reunión en mi Outlook e invitar a todos</label>`
+    :`<div class="field"><label for="smf-att">Asistentes</label><input id="smf-att" value="${esc(m?.attendees||[...(m?.internal||[]).map(x=>userById(x).name),...(m?.external||[])].join(", "))}"></div>
+     <div class="field"><label for="smf-agr">Acuerdos *</label><textarea id="smf-agr" rows="4" placeholder="Qué se acordó: precios, plazos, cuotas, exhibición…">${esc(m?.agreements||"")}</textarea></div>
+     <div class="field"><label for="smf-next">Próximos pasos</label><textarea id="smf-next" rows="2">${esc(m?.nextSteps||"")}</textarea></div>`}
+   <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary" type="submit">${plan?"Programar":"Guardar reunión"}</button></div></form>`);
+}
+async function supOutlook(s,m){if(!READY)return;
+  try{const[h,mi]=(m.time||"09:00").split(":").map(Number),st=new Date(2000,0,1,h,mi),en=new Date(st.getTime()+(m.dur||60)*60000),hm=x=>x.toTimeString().slice(0,5),endDate=en.getDate()!==1?addDays(m.date,1):m.date;
+    const att=[...(m.internal||[]).map(userById).filter(u=>u?.email&&u.email.toLowerCase()!==ME.email).map(u=>({emailAddress:{address:u.email,name:u.name},type:"required"})),...(m.external||[]).map(a=>({emailAddress:{address:a},type:"required"}))];
+    const r=await graph("/me/events",{method:"POST",body:JSON.stringify({subject:`Reunión con ${s.name} · ${m.topic}`,body:{contentType:"text",content:`Negociación con el proveedor ${s.name}.\nTema: ${m.topic}${m.place?"\nLugar: "+m.place:""}\n\nJE - CONTROL`},
+      start:{dateTime:`${m.date}T${hm(st)}:00`,timeZone:"SA Pacific Standard Time"},end:{dateTime:`${endDate}T${hm(en)}:00`,timeZone:"SA Pacific Standard Time"},location:{displayName:m.place||m.mode||""},categories:["JE - CONTROL"],attendees:att})});
+    m.outlookId=r?.id||"";scheduleSave();toast(`Reunión creada en Outlook${att.length?` · invitación a ${att.length} persona(s)`:""}`)}
+  catch(e){toast("La reunión quedó guardada, pero no se pudo crear en Outlook: "+e.message)}}
+document.addEventListener("submit",ev=>{const f=ev.target,k=f.dataset?.k;if(!k||!/^(sup-|standby$)/.test(k))return;ev.preventDefault();ev.stopImmediatePropagation();
+  const v=id=>(document.getElementById(id)?.value||"").trim();
+  if(k==="standby"){const d=DEALS.find(x=>x.id===f.dataset.id),until=v("sb-until"),reason=v("sb-reason");if(!d)return;
+    if(!until||until<=TODAY_ISO)return toast("Elige una fecha futura para retomar el contacto");if(!reason)return toast("Escribe qué pidió el cliente");
+    const was=d.standby;d.standby={until,from:d.stage,reason,by:S.user.id,at:TODAY_ISO};
+    d.acts.push({id:nid("a"),type:"Etapa",date:TODAY_ISO,text:was?`Standby: nueva fecha ${fmtD(until)} (antes ${fmtD(was.until)}) · ${reason}`:`${d.stage} → Standby hasta el ${fmtD(until)} · ${reason}`,by:S.user.id});
+    d.next=`Contactar el ${fmtS(until)}`;closeSheet();renderApp();toast(`${d.client} en Standby hasta el ${fmtS(until)}`);return}
+  if(!canSup())return toast("Solo Gerencia y los administradores de Compras");
+  const s=SUPPLIERS.find(x=>x.id===f.dataset.id);
+  if(k==="sup-save"){const name=v("su-name");if(!name)return toast("Escribe el nombre del proveedor");
+    if(SUPPLIERS.some(x=>x!==s&&normS(x.name)===normS(name)))return toast("Ya existe un proveedor con ese nombre");
+    if(v("su-email")&&!okMail(v("su-email").toLowerCase()))return toast("Revisa el correo del proveedor");
+    const data={name,nit:v("su-nit"),contact:v("su-contact"),cargo:v("su-cargo"),phone:v("su-phone"),email:v("su-email").toLowerCase(),categories:v("su-cat"),brands:v("su-brands"),owner:v("su-owner"),status:v("su-status")||"Activo",baseQuota:v("su-quota")===""?0:Math.max(0,+v("su-quota")||0)};
+    if(s){const ch=Object.keys(data).filter(x=>String(s[x]??"")!==String(data[x]??""));
+      // purchases keep pointing to the supplier when it is renamed
+      if(s.name!==name)PURCH.forEach(p=>{if(normS(p.supplier)===normS(s.name))p.supplier=name});
+      Object.assign(s,data);supLog(s,ch.length?"Editó "+ch.map(x=>SUPL[x]).join(", "):"Revisó los datos sin cambios");closeSheet();renderView();openSup(s.id);toast("Proveedor actualizado");return}
+    const n={id:nid("sp"),...data,cond:{},quotas:{},goals:[],meetings:[],notes:[],history:[],createdAt:TODAY_ISO,by:S.user.id};supLog(n,"Creó el proveedor");SUPPLIERS.push(n);closeSheet();renderView();openSup(n.id);toast(`Proveedor ${name} creado`);return}
+  if(!s)return;
+  if(k==="sup-cond"){const c={...(s.cond||{})},ch=[];Object.keys(CONDL).forEach(x=>{const nv=v("co-"+x);if(String(c[x]??"")!==nv){ch.push(`${CONDL[x]}: ${c[x]||"—"} → ${nv||"—"}`);c[x]=nv}});
+    s.cond=c;supLog(s,ch.length?"Condiciones · "+ch.join(" · "):"Revisó las condiciones sin cambios");closeSheet();renderView();openSup(s.id);toast("Condiciones guardadas");return}
+  if(k==="sup-meet"){const mode=f.dataset.mode;
+    if(mode==="plan"){const date=v("smf-date"),topic=v("smf-topic");if(!date)return toast("Escribe la fecha");if(!topic)return toast("Escribe el tema de la reunión");
+      const ext=parseMails(v("smf-ext"));if(ext.bad.length)return toast("Revisa estos correos: "+ext.bad.join(", "));
+      const m={id:nid("sm"),date,time:v("smf-time")||"09:00",dur:+v("smf-dur")||60,mode:v("smf-mode"),topic,place:v("smf-place"),internal:[...f.querySelectorAll("input[name=smf-int]:checked")].map(x=>x.value),external:ext.ok,status:"Programada",by:S.user.id,at:TODAY_ISO};
+      (s.meetings=s.meetings||[]).push(m);supLog(s,`Programó la reunión del ${fmtS(date)}: ${topic}`);const ol=document.getElementById("smf-outlook")?.checked;
+      closeSheet();renderView();openSup(s.id);if(ol)supOutlook(s,m);else toast("Reunión programada");return}
+    const agreements=v("smf-agr");if(!agreements)return toast("Escribe los acuerdos de la reunión");
+    let m=f.dataset.m?(s.meetings||[]).find(x=>x.id===f.dataset.m):null;
+    if(!m){m={id:nid("sm"),date:v("smf-date")||TODAY_ISO,time:"",internal:[],external:[],by:S.user.id,at:TODAY_ISO};(s.meetings=s.meetings||[]).push(m)}
+    Object.assign(m,{date:v("smf-date")||m.date,topic:v("smf-topic")||m.topic||"Reunión",attendees:v("smf-att"),agreements,nextSteps:v("smf-next"),status:"Realizada",doneBy:S.user.id});
+    supLog(s,`Registró la reunión del ${fmtS(m.date)}`);closeSheet();renderView();openSup(s.id);toast("Reunión registrada");return}
+},true);
+document.addEventListener("click",ev=>{const el=ev.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;if(!/^(sup-|sb-)/.test(a))return;
+  const g=id=>(document.getElementById(id)?.value||"").trim();
+  if(a==="sb-edit"||a==="sb-out"){const d=DEALS.find(x=>x.id===el.dataset.id);if(!d)return;if(a==="sb-edit")return askStandby(d);
+    if(moveDeal(d,d.stage)){closeSheet();renderApp();openDeal(d.id);toast(`${d.client} salió de Standby`)}return}
+  if(!canSup())return;const s=SUPPLIERS.find(x=>x.id===el.dataset.id);
+  if(a==="sup-new")return supForm(null);
+  if(a==="sup-open")return openSup(el.dataset.id);
+  if(!s)return;
+  if(a==="sup-edit")return supForm(s);
+  if(a==="sup-cond")return condForm(s);
+  if(a==="sup-meet")return meetSupForm(s,el.dataset.mode,el.dataset.m);
+  if(a==="sup-quota"){const ch=[];s.quotas=s.quotas||{};document.querySelectorAll('.sheet input[id^="sq-"],.sheet input[id^="sm-"]').forEach(i=>{const ym=i.id.slice(3),k=i.id.startsWith("sq-")?"quota":"manual",nv=i.value===""?"":Math.max(0,+i.value||0),o=s.quotas[ym]?.[k]??"";
+      if(String(o)!==String(nv)){(s.quotas[ym]=s.quotas[ym]||{})[k]=nv;ch.push(`${k==="quota"?"cuota":"valor manual"} ${ymLabel(ym)}: ${o===""?"—":cop(+o)} → ${nv===""?"—":cop(+nv)}`)}});
+    if(!ch.length)return toast("No hubo cambios en las cuotas");supLog(s,"Cuotas · "+ch.join(" · "));renderView();openSup(s.id);toast("Cuotas guardadas");return}
+  if(a==="sup-goal-add"){const t=g("sg-text");if(!t)return toast("Escribe la meta");(s.goals=s.goals||[]).push({id:nid("sg"),text:t,due:g("sg-due"),done:false,by:S.user.id,at:TODAY_ISO});supLog(s,"Agregó la meta: "+t);renderView();openSup(s.id);return}
+  if(a==="sup-goal"){const x=(s.goals||[]).find(y=>y.id===el.dataset.g);if(!x)return;x.done=el.checked;x.doneAt=x.done?TODAY_ISO:null;supLog(s,`${x.done?"Cumplió":"Reabrió"} la meta: ${x.text}`);renderView();openSup(s.id);return}
+  if(a==="sup-note"){const t=g("sn-text");if(!t)return toast("Escribe la nota");(s.notes=s.notes||[]).push({id:nid("sn"),date:TODAY_ISO,text:t,by:S.user.id});renderView();openSup(s.id);toast("Nota agregada");return}
+  if(a==="sup-del"){if(!isOwner(S.user)||!confirm(`¿Eliminar el proveedor ${s.name} con sus condiciones, cuotas, reuniones y notas? Las solicitudes de compra conservan su nombre. No se puede deshacer.`))return;
+    SUPPLIERS.splice(SUPPLIERS.indexOf(s),1);closeSheet();renderView();toast(`Proveedor ${s.name} eliminado`)}
+});
+document.addEventListener("change",ev=>{const el=ev.target,a=el.dataset?.act;
+  if(a==="p-sup-f"){S.pSup=el.value;renderView()}
+  if(a==="sup-m"){S.supM=el.value||TODAY_ISO.slice(0,7);renderView()}});
+document.addEventListener("input",ev=>{const el=ev.target;if(el.dataset?.act!=="sup-q")return;S.supQ=el.value;const pos=el.selectionStart;renderView();const i=document.getElementById("sup-q");i.focus();i.setSelectionRange(pos,pos)});
 /* ---------- dashboards to PDF: letter pages that never cut a card, KPI, table row or list line; every page has the title, date and who exported it ---------- */
 const PDF_LIBS=["https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js","https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"];
 const loadJs=u=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${u}"]`))return ok();const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>ko(new Error("no se pudo cargar el generador de PDF (revisa la conexión)"));document.head.appendChild(s)});
@@ -3094,6 +3321,7 @@ async function startApp(){
   document.getElementById("app").hidden=true;document.getElementById("login").hidden=false;renderLogin(2);
   setInterval(pullOthers,45000);
   setTimeout(partialCheck,3000);setInterval(partialCheck,3600000);
+  setTimeout(crmStandbyCheck,4000);setInterval(crmStandbyCheck,3600000);
 }
 async function m365Start(){
   // inside the sign-in window: the main tab reads the answer and closes it
