@@ -436,7 +436,7 @@ function renameStore(o,n){const fix=s=>s===o?n:s;
   const si=SITES.list.find(x=>x.name===o);if(si)si.name=n;if(SITES.prod===o)SITES.prod=n;const i=STORES.indexOf(o);if(i>=0)STORES[i]=n;
   if(HOURS[o]){HOURS[n]=HOURS[o];delete HOURS[o]}if(MALLAS[o]){MALLAS[n]=MALLAS[o];delete MALLAS[o]}
   TEAM.forEach(u=>u.stores=(u.stores||[]).map(fix));NOMINA.forEach(p=>p.store=fix(p.store));
-  [EVENTS,TASKS,NOTES,INCIDENTS].forEach(a=>a.forEach(x=>{x.store=fix(x.store)}));if(typeof PURCH!=="undefined")PURCH.forEach(p=>p.branch=fix(p.branch));
+  [EVENTS,TASKS,NOTES,INCIDENTS].forEach(a=>a.forEach(x=>{x.store=fix(x.store)}));if(typeof PURCH!=="undefined")PURCH.forEach(p=>p.branch=fix(p.branch));if(typeof TREQ!=="undefined")TREQ.forEach(r=>r.store=fix(r.store));
   if(S?.nomStore===o)S.nomStore=n}
 
 const Q=(t,w,c)=>({id:nid("q"),t,w,crit:!!c});
@@ -554,7 +554,7 @@ const PRODUCTS=["Empaques","Aseo","Suministros","Higiénicos","Elementos de prot
 const EVAL={base:100,onTime:2,lateRecover:1,dayPenalty:4,bonusCap:20,repeatFrom:3,
   aisle:{top:90,plus:2,low:75,minus:3},levels:{top:105,ok:90,watch:75},faults:{"Llegada tarde":3,"Tarea no realizada":5,"Llamado de atención":8,"Otro":4,"Tarea hecha tarde":0}};
 const PARAMS={crm:{maxDays:{Prospecto:3,Contactado:7,"Negociación":7},freezer:45},eval:EVAL,
-  purch:{stageDays:{"Por confirmar":1,Pendiente:2,"Cotizado por autorizar":1,Autorizado:1},authLimit:5000000,noMoveMonths:3},tasks:{visitDays:2,countDays:0}};
+  purch:{stageDays:{"Por confirmar":1,Pendiente:2,"Cotizado por autorizar":1,Autorizado:1},authLimit:5000000,noMoveMonths:3},transp:{limit:10,ins:0.5,coordMax:15,paq:{c:60,m:7},caps:{"Medio NHR":{c:100,m:10},NHR:{c:250,m:25},Turbo:{c:500,m:35},Sencillo:{c:0,m:53}},stageDays:{Solicitado:1,"En viaje / cotización":1,"Por autorizar":1,Aprobado:1},auth:[]},tasks:{visitDays:2,countDays:0}};
 const DL=o=>({id:nid("d"),nit:"",tradeName:"",branches:"",origin:"",cargo:"",address:"",email:"",products:[],ctype:"Nuevo",rating:"",contactStatus:"Contactado",acts:[],...o});
 const DEALS=[
  DL({client:"Supermercados La Economía",nit:"900.123.456-1",contact:"Marcela Ríos",cargo:"Jefe de compras",address:"Cra 30 # 45-10, Bogotá",phone:"+57 310 555 0101",email:"compras@ejemplo.co",products:["Aseo","Higiénicos"],value:18500000,stage:"Negociación",owner:"u4",rating:"A",next:"Llamar para cerrar descuento",created:"2026-10-20",moved:"2026-10-28",
@@ -604,7 +604,7 @@ EVENTS.forEach((e,i)=>e.time=e.time||["07:00","08:00","09:30","10:00","14:00","1
 
 /* ---------- State ---------- */
 const S={user:TEAM[0],company:{name:"Distribuidora FC",logo:null},mod:"ger",view:"cal",month:new Date(2026,10,1),sel:TODAY_ISO,
-  dash:{from:"2026-05-01",to:"2026-11-30",store:"all"},cm:"2026-11",cs:"all",repId:null,crm:{from:"2026-11-01",to:"2026-11-13"},dashTab:"log",calView:"month",crmTab:"pipe",execs:[],crmQ:"",gTab:"all",gMod:"log",gPerson:"p1",goalM:"2026-11",pm:"2026-11",pf:"all",pq:"",pTab:"board",per:null,nomTab:"personal",nomStore:"Bodega 105",evm:"2026-11",taskFilter:"open",tplEdit:"t1",asAdmin:true,prTab:"board",prWk:null,mxq:"",mxAll:false};
+  dash:{from:"2026-05-01",to:"2026-11-30",store:"all"},cm:"2026-11",cs:"all",repId:null,crm:{from:"2026-11-01",to:"2026-11-13"},dashTab:"log",calView:"month",crmTab:"pipe",execs:[],crmQ:"",gTab:"all",gMod:"log",gPerson:"p1",goalM:"2026-11",pm:"2026-11",pf:"all",pq:"",pTab:"board",per:null,nomTab:"personal",nomStore:"Bodega 105",evm:"2026-11",taskFilter:"open",tplEdit:"t1",asAdmin:true,prTab:"board",prWk:null,tTab:"board",tQ:"",tSel:[],mxq:"",mxAll:false};
 /* roles: Gerencia has every permission; Administrador creates users and sets CRM times and schedules for their module; Usuario operates */
 const ROLES={gerencia:"Gerencia",admin:"Administrador",user:"Usuario"};
 /* the program owner is the super administrator: every module and warehouse, always, and nobody can change that */
@@ -718,6 +718,7 @@ const I={
  factory:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V10l6 4V10l6 4V5h6v16z"/><path d="M7 18h2M12 18h2M17 18h2"/></svg>',
  list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>',
  board:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>',
+ truck:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 6h12v10H2zM14 9h4l4 4v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></svg>',
  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
 };
 function navItems(){
@@ -725,9 +726,10 @@ function navItems(){
   // Compras works with its own sections: the request list and the Kanban board ("Notas")
   const tail=()=>{if(isGer())it.push({v:"team",l:"Usuarios",i:I.team});else if(isAdmin())it.push({v:"equipo",l:"Mi equipo",i:I.team});if(isAdmin())it.push({v:"param",l:"Parametrización",i:I.gear});return it};
   // Compras and Producción work with their own boards; every module sees Compras, with a count of what waits for this person
-  if(S.mod==="cmp"){it.push({v:"purch",l:"Compras",i:I.cart,b:purchBadge()},{v:"pnotes",l:"Notas",i:I.board});if(canSup())it.push({v:"suppliers",l:"Negociaciones proveedores",i:I.list});return tail()}
+  if(S.mod==="cmp"){it.push({v:"purch",l:"Compras",i:I.cart,b:purchBadge()},{v:"transp",l:"Transporte nacional",i:I.truck,b:transpActs()},{v:"pnotes",l:"Notas",i:I.board});if(canSup())it.push({v:"suppliers",l:"Negociaciones proveedores",i:I.list});return tail()}
   if(S.mod==="prd"){it.push({v:"prod",l:"Producción",i:I.factory,b:prodBadge()},{v:"purch",l:"Compras",i:I.cart,b:purchBadge()},{v:"pnotes",l:"Notas",i:I.board});return tail()}
   it.push({v:"purch",l:"Compras",i:I.cart,b:purchBadge()});
+  if(["com","log","ger"].includes(S.mod)||(canTAuth()&&!S.user.mods.some(m=>[...T_MODS,"ger"].includes(m))))it.push({v:"transp",l:"Transporte nacional",i:I.truck,b:transpActs()});
   if(S.mod==="ger")it.push({v:"prod",l:"Producción",i:I.factory,b:prodBadge()});
   if(S.mod==="com"||S.mod==="ger"||S.user.crm)it.push({v:"crm",l:"CRM",i:I.crm});
   if((S.mod==="com"||S.mod==="ger")&&canSup())it.push({v:"suppliers",l:"Negociaciones proveedores",i:I.list});
@@ -784,7 +786,7 @@ function renderApp(){
 }
 function renderView(){
   const M=document.getElementById("main");if(!M)return;if(!STORES.includes(S.nomStore))S.nomStore=STORES[0];fixPurch();
-  const v={cal:viewCal,dash:viewDash,tasks:viewTasks,crm:viewCRM,nov:viewNov,tpl:viewTpl,team:viewTeam,equipo:viewEquipo,nomina:viewNomina,param:viewParams,purch:viewPurch,pnotes:viewPNotes,suppliers:viewSuppliers,prod:viewProd,matriz:viewMatriz,run:viewRun,conteos:viewCountMonth,countday:viewCountDay}[S.view];
+  const v={cal:viewCal,dash:viewDash,tasks:viewTasks,crm:viewCRM,nov:viewNov,tpl:viewTpl,team:viewTeam,equipo:viewEquipo,nomina:viewNomina,param:viewParams,purch:viewPurch,pnotes:viewPNotes,suppliers:viewSuppliers,transp:viewTransp,prod:viewProd,matriz:viewMatriz,run:viewRun,conteos:viewCountMonth,countday:viewCountDay}[S.view];
   M.innerHTML=`<div class="page">${v()}</div>`;M.scrollTop=0;
   bindChart();
 }
@@ -1866,6 +1868,7 @@ function viewParams(){
      <div class="row" style="gap:16px">${pInput("eval.aisle.top",EVAL.aisle.top,"Pasillo: suma puntos con nota desde","%")}${pInput("eval.aisle.plus",EVAL.aisle.plus,"Puntos que suma","puntos")}${pInput("eval.aisle.low",EVAL.aisle.low,"Pasillo: resta puntos con nota menor a","%")}${pInput("eval.aisle.minus",EVAL.aisle.minus,"Puntos que resta","puntos")}</div>
      <div class="row" style="gap:16px">${Object.keys(EVAL.faults).filter(k=>k!=="Tarea hecha tarde").map(k=>pInput("eval.faults."+k,EVAL.faults[k],k,"puntos")).join("")}</div>
      <p class="example-note">Los cambios aplican de inmediato a calificaciones, alertas y tableros.</p></div>
+   ${transpParams()}
    ${sitesCard()}
    ${aislesCard()}
    ${isOwner(S.user)?accessCard():""}
@@ -2379,9 +2382,9 @@ function fabMenu(){
   const A={"audit-now":["▶","Auditoría ahora (inspección)"],count:["#","Conteo cíclico"],sched:["+","Programar auditoría o conteo"],
     "meet-now":["▶","Registrar visita o reunión ahora"],meet:["+","Programar visita o reunión"],
     task:["✓","Tarea"],note:["✎","Nota"],nov:["!","Reportar novedad"],deal:["$","Negocio / actividad CRM"],purch:["C","Solicitud de compra"]};
-  A.porder=["P","Orden de producción"];
-  const BY={log:["audit-now","count","sched","purch","task","note","nov"],adm:["audit-now","sched","purch","task","note","nov"],
-    com:["meet-now","meet","deal","purch","task","note","nov"],cmp:["purch","task","note"],prd:["porder","purch","task","note"],ger:["audit-now","count","sched","meet-now","meet","deal","purch","porder","task","note","nov"]};
+  A.porder=["P","Orden de producción"];A.treq=["T","Solicitud de transporte nacional"];
+  const BY={log:["audit-now","count","sched","purch","treq","task","note","nov"],adm:["audit-now","sched","purch","task","note","nov"],
+    com:["meet-now","meet","deal","purch","treq","task","note","nov"],cmp:["purch","treq","task","note"],prd:["porder","purch","task","note"],ger:["audit-now","count","sched","meet-now","meet","deal","purch","treq","porder","task","note","nov"]};
   const items=BY[S.mod].map(k=>[k,...A[k]]);
   document.getElementById("overlay").innerHTML=`<div class="scrim" data-act="scrim" style="background:rgba(6,12,18,.25);place-items:end"></div><div class="fab-menu">${items.map(([k,i,l])=>`<button class="fab-item" data-act="new" data-k="${k}"><i>${i}</i>${l}</button>`).join("")}</div>`;
   document.querySelector(".fab").classList.add("open");
@@ -2401,6 +2404,7 @@ function form(k,preset={}){
      ${now?"":`<label class="row" style="gap:8px;font-size:14px"><input type="checkbox" id="f-outlook" checked> Crear evento en mi calendario de Outlook</label>`}`;
   const F={
    purch:[preset.edit?"Editar solicitud de compra":"Solicitud de compra",k==="purch"?purchForm(preset.edit?PURCH.find(x=>x.id===preset.edit):null):"",preset.edit?"Guardar cambios":"Enviar solicitud"],
+   treq:[preset.edit?"Editar solicitud de transporte":"Solicitud de transporte nacional",k==="treq"?treqForm(preset.edit?TREQ.find(x=>x.id===preset.edit):null):"",preset.edit?"Guardar cambios":"Enviar solicitud"],
    porder:["Nueva orden de producción",k==="porder"?orderForm():"","Crear orden"],
    meet:["Programar visita o reunión",meetFields(false),"Programar"],
    "meet-now":["Registrar visita o reunión",meetFields(true)+`<p class="muted" style="margin:0;font-size:14px">Queda en el calendario de hoy y se registra en el CRM del cliente.</p>`,"Empezar"],
@@ -2454,7 +2458,7 @@ function assignBox(sel){sel=[].concat(sel).filter(Boolean);const people=[...acti
 function submitForm(f){
   const k=f.dataset.k,v=id=>document.getElementById(id)?.value;
   if(k==="purch")return submitPurch(f);
-  if(k==="porder")return submitOrder(f);
+  if(k==="porder")return submitOrder(f);if(k==="treq")return submitTreq(f);
   if(k==="meet"||k==="meet-now"){if(!v("f-tpl"))return toast("Primero crea un checklist de visita");
     const store=(v("f-store")||"").trim();if(!store)return toast("Escribe o elige el cliente");
     // a client that is not in the CRM yet is created as a lead with the same data as "Nuevo negocio"
@@ -2741,7 +2745,7 @@ document.addEventListener("pointerdown",ev=>{
 });
 function startGhost(x,y){const d=DRAG;const r=d.card.getBoundingClientRect();const g=d.card.cloneNode(true);g.classList.add("drag-ghost");g.style.width=r.width+"px";
   d.ox=d.x-r.left;d.oy=d.y-r.top;g.style.left=x-d.ox+"px";g.style.top=y-d.oy+"px";document.body.appendChild(g);d.ghost=g;d.moved=true;d.card.classList.add("dragging")}
-function dropAt(x,y){const el=document.elementFromPoint(x,y);return DRAG.type==="deal"?el?.closest(".col[data-stage]"):DRAG.type==="po"?el?.closest(".col[data-pcol]"):DRAG.type==="pr"?el?.closest(".col[data-prcol]"):el?.closest("[data-drop-d]")}
+function dropAt(x,y){const el=document.elementFromPoint(x,y);return DRAG.type==="deal"?el?.closest(".col[data-stage]"):DRAG.type==="po"?el?.closest(".col[data-pcol]"):DRAG.type==="pr"?el?.closest(".col[data-prcol]"):DRAG.type==="tq"?el?.closest(".col[data-tcol]"):el?.closest("[data-drop-d]")}
 document.addEventListener("pointermove",ev=>{
   const d=DRAG;if(!d)return;
   if(!d.armed){if(Math.hypot(ev.clientX-d.x,ev.clientY-d.y)>8){clearTimeout(d.timer);DRAG=null}return}
@@ -2758,6 +2762,7 @@ function endDrag(ev){
     if(target&&target.dataset.stage!==dealState(deal).col){const from=dealState(deal).col;if(moveDeal(deal,target.dataset.stage))toast(`${deal.client}: ${from} → ${deal.stage}`)}}
   else if(d.type==="po"){const p=PURCH.find(x=>x.id===d.id);if(target&&target.dataset.pcol!==p.status){const from=p.status;if(movePurch(p,target.dataset.pcol)){toast(`Solicitud #${p.num}: ${from} → ${p.status}`);renderApp()}return}}
   else if(d.type==="pr"){const o=PORDERS.find(x=>x.id===d.id);if(target&&target.dataset.prcol!==o.status){const from=o.status;if(moveOrder(o,target.dataset.prcol)){toast(`OP #${o.num}: ${from} → ${o.status}`);renderApp()}return}}
+  else if(d.type==="tq"){const r=TREQ.find(x=>x.id===d.id);if(r&&target&&target.dataset.tcol!==tqStatus(r)){const from=tqStatus(r);if(moveTq(r,target.dataset.tcol)){toast(`Transporte #${r.num}: ${from} → ${tqStatus(r)}`);renderApp()}return}}
   else if(target)moveEvent(d.id,target.dataset.dropD,target.dataset.dropH);
   if(document.querySelector(".sheet"))renderView();else renderApp();
 }
@@ -2836,10 +2841,11 @@ const OWNER_EMAIL="auditor@distribuidorafc.com";
 const IVAN={name:"Iván Amaya",email:"ivan.amaya@distribuidorafc.com"};
 let MSAL=null,ACCOUNT=null,ME=null,READY=false,SYNCING=false,SAVE_T=null,LAST_SAVE=null,SYNC_ERR=null,QUIET=false;
 const SUPPLIERS=[];
-const ARRAYS={EVENTS,TASKS,DEALS,PURCH,NOTES,INCIDENTS,PERMISOS,NOMINA,TEAM,TEMPLATES,PORDERS,PRODS,SUPPLIERS};
-const OBJECTS={HOURS,MALLAS,GOALS,EVAL,CRM:PARAMS.crm,PURCHP:PARAMS.purch,TASKP:PARAMS.tasks,SITES};
+const TREQ=[],TTRIPS=[],TRATES=[],TDIR=[]; // Transporte nacional: requests, trips, rates and branches
+const ARRAYS={EVENTS,TASKS,DEALS,PURCH,NOTES,INCIDENTS,PERMISOS,NOMINA,TEAM,TEMPLATES,PORDERS,PRODS,SUPPLIERS,TREQ,TTRIPS,TRATES,TDIR};
+const OBJECTS={HOURS,MALLAS,GOALS,EVAL,CRM:PARAMS.crm,PURCHP:PARAMS.purch,TASKP:PARAMS.tasks,TRANSP:PARAMS.transp,SITES};
 const COLS=[...Object.keys(ARRAYS),"config"];
-const DEFAULTS=Object.fromEntries(["EVAL","CRM","PURCHP","TASKP"].map(k=>[k,JSON.parse(JSON.stringify(OBJECTS[k]))]));
+const DEFAULTS=Object.fromEntries(["EVAL","CRM","PURCHP","TASKP","TRANSP"].map(k=>[k,JSON.parse(JSON.stringify(OBJECTS[k]))]));
 const BASE={},ETAG={};
 
 async function m365Token(){
@@ -2878,7 +2884,7 @@ async function graph(path,opt={}){
 }
 /* ---------- the clean starting point: templates, warehouses, hours and settings stay; everything else is empty ---------- */
 function makeClean(){
-  [EVENTS,TASKS,DEALS,PURCH,NOTES,INCIDENTS,PERMISOS,NOMINA,PORDERS,PRODS].forEach(a=>a.splice(0));
+  [EVENTS,TASKS,DEALS,PURCH,NOTES,INCIDENTS,PERMISOS,NOMINA,PORDERS,PRODS,TREQ,TTRIPS].forEach(a=>a.splice(0));
   TEAM.splice(0,TEAM.length,
     {id:"u1",owner:true,name:"Juan Esteban Enciso",email:OWNER_EMAIL,role:"gerencia",mods:[],stores:[]},
     {id:"u_ivan",name:IVAN.name,email:IVAN.email,role:"gerencia",mods:MODULES.map(m=>m.id),stores:[...STORES]});
@@ -3169,6 +3175,343 @@ document.addEventListener("change",ev=>{const el=ev.target,a=el.dataset?.act;
   if(a==="p-sup-f"){S.pSup=el.value;renderView()}
   if(a==="sup-m"){S.supM=el.value||TODAY_ISO.slice(0,7);renderView()}});
 document.addEventListener("input",ev=>{const el=ev.target;if(el.dataset?.act!=="sup-q")return;S.supQ=el.value;const pos=el.selectionStart;renderView();const i=document.getElementById("sup-q");i.focus();i.setSelectionRange(pos,pos)});
+/* ---------- Transporte nacional: solicitudes de vehículo, viajes, autorización y seguimiento ----------
+   Una solicitud es un pedido para una sucursal (una tarjeta). Un viaje es un vehículo y una salida con una o varias solicitudes.
+   Flujo: Solicitado → En viaje / cotización → Por autorizar (si el costo del VIAJE llega al límite) → Aprobado → Despachado → Entregado.
+   La autorización es del viaje completo; si después cambian la carga o el costo, se anula y el viaje vuelve a cotización.
+   Las tarifas y las sucursales no van en este archivo (la página es pública): se importan y viven en los datos compartidos. */
+const TQ_Q="En viaje / cotización";
+const TQ_COLS=["Solicitado",TQ_Q,"Por autorizar","Aprobado","Despachado","Entregado","Cancelada"];
+const TQ_TONE={Solicitado:"y",[TQ_Q]:"b","Por autorizar":"y",Aprobado:"b",Despachado:"o",Entregado:"g",Cancelada:"r",Cancelado:"r"};
+const TQ_DONE=["Entregado","Cancelada","Cancelado"];
+const PAQ="Paquetería",VEHS=["Medio NHR","NHR","Turbo","Sencillo"],RATE_K={[PAQ]:"caja","Medio NHR":"medio",NHR:"nhr",Turbo:"turbo",Sencillo:"sencillo"};
+const CAR_V="Vercurrier",CAR_C="Coordinadora",T_MODS=["com","log","cmp"],T_PLACE="Transporte nacional";
+/* who does what */
+const canTransp=()=>isTop(S.user)||S.user.mods.some(m=>T_MODS.includes(m))||canTAuth();
+const canTrip=()=>isTop(S.user)||S.user.mods.includes("log")||S.user.mods.includes("cmp");
+const canRates=()=>isTop(S.user)||isAdminOf(S.user,"log")||isAdminOf(S.user,"cmp");
+const tAuthorizers=()=>orTop((PARAMS.transp.auth||[]).map(id=>TEAM.find(u=>u.id===id)).filter(u=>u&&u.active!==false));
+const canTAuth=()=>tAuthorizers().some(u=>u.id===S.user.id);
+const tripTeam=()=>orTop((a=>a.length?a:activeTeam().filter(u=>u.mods.includes("log")&&u.role!=="gerencia"))(activeTeam().filter(u=>isAdminOf(u,"log"))));
+/* data helpers */
+const tN=x=>String(x??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+const cityK=x=>{const k=tN(String(x??"").split(" - ")[0]);return k==="CARTAGENADEINDIAS"?"CARTAGENA":k};
+const deptK=x=>{const k=tN(x);return k==="VALLEDELCAUCA"?"VALLE":k==="LAGUAJIRA"?"GUAJIRA":k};
+const r3=x=>Math.round(x*1000)/1000;
+const tripOf=r=>r.trip?TTRIPS.find(t=>t.id===r.trip):null;
+const tripReqs=t=>TREQ.filter(r=>r.trip===t.id&&!r.cancelled).sort((a,b)=>(a.ord||0)-(b.ord||0)||a.num-b.num);
+const tqStatus=r=>r.cancelled?"Cancelada":r.doneAt?"Entregado":tripOf(r)?.status||"Solicitado";
+const tqMissing=r=>[!(r.m3>0)&&"volumen",!(r.value>0)&&"valor declarado",!r.order&&"número de pedido",!r.city&&"ciudad",!r.dept&&"departamento"].filter(Boolean);
+const tDest=r=>`${r.city||"Sin ciudad"}${r.dept?" - "+r.dept:""}`;
+const canEditTq=r=>["Solicitado",TQ_Q,"Por autorizar","Aprobado"].includes(tqStatus(r))&&(canTrip()||(r.by===S.user.id&&tqStatus(r)==="Solicitado"));
+const tLog=(o,text,red)=>(o.history=o.history||[]).push({at:TODAY_ISO,ts:new Date().toISOString(),by:S.user.id,text,red:!!red});
+function tDue(r){const s=tqStatus(r),t=tripOf(r);if(TQ_DONE.includes(s))return null;if(s==="Despachado")return t.eta||null;return addDays((t||r).moved||r.date,PARAMS.transp.stageDays[s]??1)}
+const tLate=r=>{const d=tDue(r);return!!d&&TODAY_ISO>d};
+const tOnTime=r=>r.doneAt&&r.needBy?r.doneAt<=r.needBy:null;
+/* tasks and Outlook notices, like Compras */
+function tTask(o,title,who,days){if(!who.length)return;const mod=who[0].mods.find(m=>T_MODS.includes(m))||who[0].mods[0]||"log";
+  const k=TK(title,T_PLACE,who[0].id,addDays(TODAY_ISO,Math.max(0,days||0)),mod,T_PLACE,{assignees:who.map(u=>u.id),transp:o.id,createdAt:TODAY_ISO});TASKS.unshift(k);(o.tasks=o.tasks||[]).push(k.id)}
+const tCloseTasks=o=>TASKS.filter(k=>(o.tasks||[]).includes(k.id)&&!k.done).forEach(k=>{k.done=true;k.doneAt=TODAY_ISO});
+const tRequesters=t=>[...new Set(tripReqs(t).map(r=>r.by))].map(userById).filter(u=>u.email);
+function transpActs(){const w=canTrip()&&!isTop(S.user);
+  return TREQ.filter(r=>w&&tqStatus(r)==="Solicitado").length+TTRIPS.filter(t=>(t.status==="Por autorizar"&&canTAuth())||(w&&[TQ_Q,"Aprobado"].includes(t.status))).length}
+/* ---------- rates and cost ---------- */
+// price of one vehicle (or one box) to a destination: exact city first; without that city, the only price of the same department (never for Medio NHR). null = has to be quoted
+function tRate(origin,r,veh){const k=RATE_K[veh],o=tN(origin),from=TRATES.filter(x=>tN(x.origin)===o),dir=from.filter(x=>cityK(x.city)===cityK(r.city)&&(!r.dept||!x.dept||deptK(x.dept)===deptK(r.dept)||from.filter(y=>cityK(y.city)===cityK(r.city)).length===1));
+  const l=dir.length||veh==="Medio NHR"?dir:from.filter(x=>r.dept&&deptK(x.dept)===deptK(r.dept));
+  const p=[...new Set(l.map(x=>+x[k]||0).filter(v=>v>0))];return p.length===1?p[0]:null}
+// boxes are added up; a vehicle costs the highest rate among its destinations, not the sum
+function tFreight(origin,l,veh){if(!veh||!l.length)return null;const p=l.map(r=>tRate(origin,r,veh));if(p.some(x=>x==null))return null;return veh===PAQ?l.reduce((a,r,i)=>a+r.cajas*p[i],0):Math.max(...p)}
+const tFits=(veh,c,m)=>{const P=PARAMS.transp;if(veh===PAQ)return c<P.paq.c&&m<P.paq.m;const k=P.caps[veh]||{};return(!(+k.c)||c<=+k.c)&&(!(+k.m)||m<=+k.m)};
+function tCalcOf(t,l){const P=PARAMS.transp,c=l.reduce((a,r)=>a+(+r.cajas||0),0),m=r3(l.reduce((a,r)=>a+(+r.m3||0),0)),v=l.reduce((a,r)=>a+(+r.value||0),0);
+  const box=tFits(PAQ,c,m),truck=VEHS.find(k=>tFits(k,c,m))||"",ins=v*P.ins/100,other=+t.other||0;
+  const opt=[box&&PAQ,truck].filter(Boolean).map(k=>{const f=tFreight(t.origin,l,k);return{veh:k,freight:f,total:f==null?null:f+ins+other}});
+  const priced=opt.filter(o=>o.freight!=null).sort((a,b)=>a.freight-b.freight);
+  const sug=priced[0]?.veh||opt[0]?.veh||"",veh=t.vehicle||sug,freight=tFreight(t.origin,l,veh),est=freight==null?null:freight+ins+other;
+  const coordOk=c>0&&c<=P.coordMax,cv=+t.quoteV>0?+t.quoteV:est,cc=coordOk&&+t.quoteC>0?+t.quoteC:null;
+  const sugCar=cc!=null&&(cv==null||cc<cv)?CAR_C:CAR_V,car=t.carrier||sugCar,cost=car===CAR_C?cc:cv,quoted=car===CAR_C?cc!=null:+t.quoteV>0;
+  const need=cost!=null&&v>0&&Math.round(cost*100)>=Math.round(v*P.limit);
+  return{l,c,m,v,opt,sug,veh,freight,ins,other,est,coordOk,cv,cc,sugCar,car,cost,quoted,ratio:cost!=null&&v>0?cost/v:null,need,over:!!veh&&!tFits(veh,c,m),none:!truck}}
+// once dispatched, the approved figures stay as they were even if rates or settings change
+const tCalc=t=>{const x=tCalcOf(t,tripReqs(t));if(t.fixed&&!["Cancelado",TQ_Q].includes(t.status)){x.cost=t.fixed.cost;x.need=t.fixed.need;x.car=t.fixed.car;x.veh=t.fixed.veh;x.ratio=x.v?x.cost/x.v:null}return x};
+const tSig=t=>JSON.stringify([tripReqs(t).map(r=>[r.id,r.cajas,r.m3,r.value,cityK(r.city),deptK(r.dept)]).sort((a,b)=>a[0]<b[0]?-1:1),t.origin,t.carrier||"",t.vehicle||"",+t.quoteV||0,+t.quoteC||0,!!t.incV,!!t.incC,+t.other||0]);
+/* what is missing before a trip can be approved; "" = nothing */
+function tripBlock(t){const x=tCalcOf(t,tripReqs(t)),P=PARAMS.transp;
+  if(!x.l.length)return"El viaje no tiene solicitudes";
+  const bad=x.l.find(r=>tqMissing(r).length);if(bad)return`A la solicitud #${bad.num} le falta: ${tqMissing(bad).join(", ")}`;
+  if(!t.loadDate)return"Escribe la fecha de cargue";
+  if(x.none)return"La carga no cabe en un solo vehículo: divide el viaje";
+  if(x.car===CAR_V&&x.over)return`La carga no cabe en ${x.veh}: elige otro vehículo o divide el viaje`;
+  if(x.coordOk&&x.cc==null&&!t.noC)return`Hasta ${P.coordMax} cajas también se cotiza con ${CAR_C}: escribe su cotización o marca que no cotizó`;
+  if(x.car===CAR_C&&!x.coordOk)return`${CAR_C} solo se usa hasta ${P.coordMax} cajas`;
+  if(x.cost==null)return x.car===CAR_C?`Escribe la cotización de ${CAR_C}`:"No hay tarifa para este viaje: escribe la cotización total";
+  if(x.quoted&&!(x.car===CAR_C?t.incC:t.incV))return"Confirma que la cotización incluye seguro y recargos";
+  return""}
+function setTripStatus(t,s,note,red){const from=t.status;t.status=s;t.moved=TODAY_ISO;tLog(t,`${from} → ${s}${note?" · "+note:""}`,red);tCloseTasks(t);const D=PARAMS.transp.stageDays,n=`viaje #${t.num}`;
+  if(s==="Por autorizar"){const a=tAuthorizers(),x=tCalc(t),h=`Autorizar ${n} de transporte nacional · ${cop(x.cost)} (${pct(x.ratio)} del valor declarado)`;tTask(t,h,a,D[s]);pNotify(h,a)}
+  if(s==="Aprobado"){tTask(t,`Despachar ${n} de transporte nacional`,tripTeam(),D[s]);pNotify(`Viaje #${t.num} aprobado: despachar`,tripTeam())}
+  if(s==="Despachado"){tTask(t,`Confirmar la entrega del ${n}`,tripTeam(),daysBetween(TODAY_ISO,t.eta));pNotify(`Tu pedido salió en el ${n} de transporte nacional · llega ${fmtS(t.eta)}`,tRequesters(t))}
+  if(s==="Entregado"||s==="Cancelado")t.doneAt=TODAY_ISO}
+function tripBack(t,why,red){delete t.auth;delete t.fixed;delete t.sig;setTripStatus(t,TQ_Q,why,red)}
+// after any change to the load or the cost: an approval given for something different is no longer valid
+function tripTouch(t){if(!t||["Despachado","Entregado","Cancelado"].includes(t.status))return;
+  if(!tripReqs(t).length){delete t.auth;delete t.fixed;setTripStatus(t,"Cancelado","se quedó sin solicitudes",true);return}
+  if(["Por autorizar","Aprobado"].includes(t.status)&&t.sig!==tSig(t)){tripBack(t,"cambió la carga o el costo: se anula la aprobación y hay que revisarlo de nuevo",true);toast(`El viaje #${t.num} cambió: vuelve a cotización`)}}
+function submitTrip(t){if(!canTrip())return toast("El viaje lo gestiona Logística o Compras"),false;if(t.status!==TQ_Q)return false;const b=tripBlock(t);if(b){toast(b);openTrip(t.id);return false}
+  const x=tCalcOf(t,tripReqs(t));t.carrier=x.car;t.vehicle=x.car===CAR_C?PAQ:x.veh;t.sig=tSig(t);t.fixed={cost:x.cost,need:x.need,car:x.car,veh:t.vehicle};delete t.auth;
+  const n=`${x.car} · ${t.vehicle} · ${cop(x.cost)} (${pct(x.ratio)} del valor declarado)`;
+  if(x.need)setTripStatus(t,"Por autorizar",`${n}: llega al límite del ${PARAMS.transp.limit}%`);else setTripStatus(t,"Aprobado",`${n}: por debajo del ${PARAMS.transp.limit}%, no requiere autorización`);
+  return true}
+function authTrip(t){if(t.status!=="Por autorizar")return false;if(!canTAuth()){toast(`Lo autoriza ${tAuthorizers().map(u=>u.name).join(" o ")}`);return false}
+  if(t.sig!==tSig(t)){tripTouch(t);return true}
+  t.auth={by:S.user.id,at:TODAY_ISO,cost:t.fixed.cost};setTripStatus(t,"Aprobado",`autorizó ${S.user.name} por ${cop(t.fixed.cost)}`);return true}
+/* ---------- assigning requests to trips ---------- */
+function assignTq(l,t){if(!canTrip()){toast("El viaje lo arma Logística o Compras");return null}
+  if(!l.length){toast("Elige al menos una solicitud");return null}
+  const bad=l.find(r=>tqMissing(r).length);if(bad){toast(`A la solicitud #${bad.num} le falta: ${tqMissing(bad).join(", ")}`);return null}
+  if(l.some(r=>tqStatus(r)!=="Solicitado")){toast("Una de las solicitudes ya está en un viaje");return null}
+  const o=t?t.origin:l[0].origin;if(l.some(r=>tN(r.origin)!==tN(o))){toast("Todas las solicitudes de un viaje salen del mismo origen");return null}
+  if(!t){t={id:nid("tv"),num:nextNum(TTRIPS),status:TQ_Q,origin:o,loadDate:"",carrier:"",vehicle:"",quoteV:"",quoteC:"",incV:false,incC:false,noC:false,other:"",guide:"",eta:"",date:TODAY_ISO,createdAt:new Date().toISOString(),moved:TODAY_ISO,by:S.user.id,history:[],tasks:[]};
+    tLog(t,"Creó el viaje");TTRIPS.push(t);tTask(t,`Cotizar viaje #${t.num} de transporte nacional`,tripTeam(),PARAMS.transp.stageDays[TQ_Q])}
+  let k=Math.max(0,...tripReqs(t).map(r=>r.ord||0));
+  l.forEach(r=>{r.trip=t.id;r.ord=++k;r.moved=TODAY_ISO;tCloseTasks(r);tLog(r,`Solicitado → ${TQ_Q} · viaje #${t.num}`)});tLog(t,`Agregó ${l.map(r=>"#"+r.num).join(", ")}`);tripTouch(t);return t}
+function unassignTq(r,why){const t=tripOf(r);if(!t)return;r.trip="";r.ord=0;r.moved=TODAY_ISO;tLog(r,`Salió del viaje #${t.num}${why?" · "+why:""}`);tLog(t,`Salió la solicitud #${r.num}${why?" · "+why:""}`);tripTouch(t)}
+/* ---------- dragging a card ---------- true = something changed */
+function moveTq(r,s){const from=tqStatus(r),t=tripOf(r);if(from===s)return false;const stop=x=>{toast(x);r.trip?openTrip(r.trip):openTq(r.id);return false};
+  if(TQ_DONE.includes(from))return stop(`La solicitud ya está ${from.toLowerCase()}`);
+  if(s==="Cancelada"){askCancelTq(r);return false}
+  if(s==="Entregado"){if(from!=="Despachado")return stop("Primero debe estar Despachado");if(!canTrip())return stop("La entrega la confirma Logística o Compras");askDeliver(t,r.id);return false}
+  if(from==="Despachado")return stop("El viaje ya salió: solo queda confirmar la entrega");
+  if(!canTrip()&&!(from==="Por autorizar"&&canTAuth()))return stop("El viaje lo gestiona Logística o Compras");
+  if(s==="Solicitado"){if(!canTrip())return stop("El viaje lo gestiona Logística o Compras");unassignTq(r);return true}
+  if(from==="Solicitado"){if(s!==TQ_Q)return stop("Primero asígnala a un viaje");if(tqMissing(r).length)return stop(`Falta: ${tqMissing(r).join(", ")}`);askAssign(r);return false}
+  if(s===TQ_Q){askBack(t);return false}
+  if(from===TQ_Q){if(s==="Despachado")return stop("Primero debe estar Aprobado");return submitTrip(t)}
+  if(from==="Por autorizar")return s==="Aprobado"?authTrip(t):stop("Primero debe estar Aprobado");
+  if(from==="Aprobado"){if(s!=="Despachado")return stop("Desde Aprobado solo puede pasar a Despachado");askDispatch(t);return false}
+  return false}
+/* ---------- views ---------- */
+const tqMatch=r=>{const q=tN(S.tQ);if(!q)return true;const t=tripOf(r);return tN(["#"+r.num,r.order,r.client,r.nit,r.branch,r.city,r.dept,r.zone,r.guide,tqStatus(r),userById(r.by).name,t?`viaje #${t.num} ${t.guide} ${t.carrier} ${t.vehicle}`:""].join("|")).includes(q)};
+function tqCard(r){const s=tqStatus(r),t=tripOf(r),late=tLate(r),due=tDue(r),x=t?tCalc(t):null,ms=tqMissing(r),ot=tOnTime(r);
+  return `<button class="deal pcard ${late?"late":""}" data-drag="tq" data-act="tq-open" data-id="${r.id}">
+   <span class="row" style="justify-content:space-between;gap:6px;flex-wrap:nowrap"><strong>#${r.num} · ${esc(r.client)}</strong>${t?`<span class="pill o" style="white-space:nowrap">Viaje ${t.num}</span>`:""}</span>
+   ${late?`<span class="flag warn">${FIRE} ${s==="Despachado"?"No ha llegado":"Venció el tiempo"}</span>`:""}${ms.length&&!TQ_DONE.includes(s)?`<span class="flag warn">Falta ${esc(ms.join(", "))}</span>`:""}
+   <span style="font-size:12px"><strong>${esc(tDest(r))}</strong>${r.branch?`<br><span class="muted">${esc(r.branch)}</span>`:""}</span>
+   <span class="muted num" style="font-size:12px">${r.cajas} cajas${r.m3>0?` · ${r.m3.toLocaleString("es-CO")} m³`:""}${r.order?" · Pedido "+esc(r.order):""}</span>
+   ${x&&x.cost!=null&&s!=="Cancelada"?`<span class="row" style="gap:6px"><span class="muted" style="font-size:12px">${esc(x.car)} · ${esc(x.car===CAR_C?PAQ:x.veh)} · viaje ${cop(x.cost)}</span>${x.ratio!=null?`<span class="pill ${x.need?"r":"g"}">${pct(x.ratio)}</span>`:""}</span>`:""}
+   ${r.guide?`<span class="muted" style="font-size:12px">Guía: <strong>${esc(r.guide)}</strong></span>`:""}
+   <span class="row" style="justify-content:space-between;gap:6px"><span class="muted num" style="font-size:12px">Se necesita ${fmtS(r.needBy)}</span>${due?`<span class="pill ${late?"r":"n"}">${s==="Despachado"?"Llega":"Vence"} ${fmtS(due)}</span>`:ot!=null?`<span class="pill ${ot?"g":"r"}">${ot?"A tiempo":"Tarde"}</span>`:""}</span></button>`}
+const tqEnd=r=>r.cancelled?r.cancelled.at:r.doneAt;
+function tqBoard(){const col=s=>TREQ.filter(r=>tqStatus(r)===s&&tqMatch(r)&&(!TQ_DONE.includes(s)||inPer(tqEnd(r)))).sort((a,b)=>(tripOf(a)?.num||0)-(tripOf(b)?.num||0)||a.num-b.num);
+  return `<p class="example-note" style="margin:0"><span>Todo lo pendiente, sin importar la fecha, más lo terminado en el periodo. Arrastra una tarjeta a la siguiente columna o ábrela. Las solicitudes del mismo viaje avanzan juntas; la entrega se confirma por solicitud. En rojo con ${FIRE}, las que pasaron el tiempo de su estado.</span></p>
+  <div class="kanban pboard">${TQ_COLS.map(s=>{const ds=col(s);return `<div class="col ${s==="Cancelada"?"rej-col":""}" data-tcol="${s}"><div class="col-h"><span>${s==="Cancelada"?"Canceladas":s}</span><span class="muted">${ds.length}${TQ_DONE.includes(s)?" · en el periodo":""}</span></div>${ds.map(tqCard).join("")}</div>`}).join("")}</div>`}
+function tqList(){const l=TREQ.filter(r=>(!TQ_DONE.includes(tqStatus(r))||inPer(tqEnd(r))||inPer(r.date))&&tqMatch(r)).sort((a,b)=>b.num-a.num);
+  return `<div class="card scroll-x"><table><thead><tr><th>#</th><th>Creada</th><th>Se necesita</th><th>Pedido</th><th>Cliente y sucursal</th><th>Destino</th><th>Cajas</th><th>m³</th><th>Valor declarado</th><th>Viaje</th><th>Guía</th><th>Quien solicita</th><th>Estado</th></tr></thead><tbody>
+   ${l.map(r=>{const s=tqStatus(r),t=tripOf(r);return `<tr><td><button class="btn sm" data-act="tq-open" data-id="${r.id}" style="border:0;padding:0;background:none;font-weight:700">#${r.num}</button></td><td class="num">${fmtTS(r.createdAt,r.date)}</td><td class="num">${fmtS(r.needBy)}</td><td>${esc(r.order||"—")}</td><td>${esc(r.client)}<div class="muted" style="font-size:12px">${esc(r.branch||"")}</div></td><td>${esc(tDest(r))}</td>
+    <td class="num">${r.cajas}</td><td class="num">${r.m3>0?r.m3.toLocaleString("es-CO"):"—"}</td><td class="num">${r.value?cop(r.value):"—"}</td><td>${t?`<button class="btn sm" data-act="tv-open" data-id="${t.id}">#${t.num}</button>`:"—"}</td><td>${esc(r.guide||"—")}</td><td>${esc(userById(r.by).name)}</td><td><span class="pill ${TQ_TONE[s]}">${s}</span>${tLate(r)?` <span class="flag warn" style="padding:2px 4px">${FIRE}</span>`:""}</td></tr>`}).join("")}</tbody></table>
+   ${l.length?"":'<div class="empty">No hay solicitudes de transporte en el periodo.</div>'}</div>`}
+function tvList(){const l=TTRIPS.filter(t=>t.status!=="Cancelado"&&(t.status!=="Entregado"||inPer(t.doneAt)||inPer(t.shipDate))&&(!S.tQ||tripReqs(t).some(tqMatch))).sort((a,b)=>b.num-a.num);
+  return `<div class="card scroll-x"><table><thead><tr><th>Viaje</th><th>Cargue</th><th>Destinos</th><th>Pedidos</th><th>Cajas</th><th>m³</th><th>Valor declarado</th><th>Transportadora</th><th>Vehículo</th><th>Costo</th><th>% del valor</th><th>Autorizó</th><th>Estado</th></tr></thead><tbody>
+   ${l.map(t=>{const x=tCalc(t);return `<tr><td><button class="btn sm" data-act="tv-open" data-id="${t.id}" style="border:0;padding:0;background:none;font-weight:700">#${t.num}</button></td><td class="num">${fmtS(t.loadDate)}</td><td>${esc([...new Set(x.l.map(r=>r.city))].join(", "))}</td><td class="num">${x.l.length}</td><td class="num">${x.c}</td><td class="num">${x.m.toLocaleString("es-CO")}</td><td class="num">${cop(x.v)}</td><td>${esc(x.car)}</td><td>${esc(x.car===CAR_C?PAQ:x.veh||"—")}</td>
+    <td class="num">${x.cost==null?"Cotizar":cop(x.cost)}${x.cost!=null&&!x.quoted&&!t.fixed?'<div class="muted" style="font-size:11px">estimado</div>':""}</td><td>${x.ratio==null?"—":`<span class="pill ${x.need?"r":"g"}">${pct(x.ratio)}</span>`}</td><td>${t.auth?esc(userById(t.auth.by).name):x.need?"Pendiente":"No requiere"}</td><td><span class="pill ${TQ_TONE[t.status]}">${t.status}</span></td></tr>`}).join("")}</tbody></table>
+   ${l.length?"":'<div class="empty">No hay viajes. Créalos en “Armar viaje”.</div>'}</div>`}
+/* pending requests by department: choose several and see the vehicle and the cost at once */
+function tvBuild(){const all=TREQ.filter(r=>tqStatus(r)==="Solicitado"&&tqMatch(r)),sel=TREQ.filter(r=>S.tSel.includes(r.id)&&tqStatus(r)==="Solicitado");S.tSel=sel.map(r=>r.id);
+  const g={};all.forEach(r=>(g[r.zone||r.dept||"Sin zona"]=g[r.zone||r.dept||"Sin zona"]||[]).push(r));const mix=new Set(sel.map(r=>tN(r.origin))).size>1;
+  const x=sel.length&&!mix?tCalcOf({origin:sel[0].origin},sel):null,open=TTRIPS.filter(t=>t.status===TQ_Q&&sel.length&&!mix&&tN(t.origin)===tN(sel[0].origin));
+  return `<div class="dash-grid"><div class="card c7" style="display:grid;gap:12px;align-content:start"><h2 style="margin:0">Solicitudes sin viaje · ${all.length}</h2>
+    ${Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0],"es")).map(([z,l])=>`<div><div class="row" style="justify-content:space-between"><div class="eyebrow">${esc(z)} · ${l.reduce((a,r)=>a+r.cajas,0)} cajas</div><button class="btn sm" data-act="tb-zone" data-ids="${l.filter(r=>!tqMissing(r).length).map(r=>r.id).join(",")}">Elegir todas</button></div>
+     ${l.map(r=>{const ms=tqMissing(r);return `<label class="task" style="grid-template-columns:auto 1fr auto;cursor:pointer"><input type="checkbox" data-act="tb-sel" value="${r.id}" ${S.tSel.includes(r.id)?"checked":""} ${ms.length?"disabled":""} style="width:18px;height:18px"><span><span class="tt">#${r.num} · ${esc(r.client)}</span><span class="muted" style="font-size:12px;display:block">${esc(tDest(r))}${r.branch?" · "+esc(r.branch):""} · sale de ${esc(r.origin)}${ms.length?` · <strong style="color:var(--r)">falta ${esc(ms.join(", "))}</strong>`:""}</span></span><span class="num" style="font-size:12px;text-align:right">${r.cajas} cajas<br><span class="muted">Se necesita ${fmtS(r.needBy)}</span></span></label>`}).join("")}</div>`).join("")||'<div class="empty">No hay solicitudes esperando viaje.</div>'}</div>
+   <div class="card c5" style="display:grid;gap:10px;align-content:start"><h2 style="margin:0">Viaje con lo elegido</h2>
+    ${mix?'<div class="lock" style="background:var(--r-bg)">Elegiste solicitudes de orígenes distintos. Un viaje sale de un solo origen.</div>':x?`${tLoad(x)}${tOptions(x)}
+     ${canTrip()?`<div class="row"><button class="btn primary" data-act="tb-new">Crear viaje con ${sel.length} solicitud(es)</button></div>
+     ${open.length?`<div class="row"><select id="tb-trip" class="btn sm" aria-label="Viaje abierto">${open.map(t=>`<option value="${t.id}">Viaje #${t.num} · ${esc([...new Set(tripReqs(t).map(r=>r.city))].join(", "))}</option>`).join("")}</select><button class="btn sm" data-act="tb-add">Agregar a este viaje</button></div>`:""}`:'<p class="muted" style="margin:0">El viaje lo arma Logística o Compras.</p>'}`:'<p class="muted" style="margin:0">Marca las solicitudes que pueden salir en el mismo vehículo. Aquí ves cuánto ocupan, qué vehículo conviene y cuánto pesa el flete sobre el valor declarado.</p>'}</div></div>`}
+function tLoad(x){const cap=x.veh&&x.veh!==PAQ?PARAMS.transp.caps[x.veh]:null,bar=(l,a,b,u)=>`<div style="font-size:13px"><div class="row" style="justify-content:space-between"><span>${l}</span><span class="num"><strong>${a.toLocaleString("es-CO")}</strong>${+b?` de ${(+b).toLocaleString("es-CO")}`:""} ${u}</span></div>${+b?`<span class="sbar"><span style="width:${Math.min(100,a/b*100)}%;background:var(--${a>b?"r-bar":"accent"})"></span></span>`:""}</div>`;
+  return `<div style="display:grid;gap:4px">${bar("Cajas",x.c,cap?.c,"cajas")}${bar("Volumen",x.m,cap?.m,"m³")}<div class="row" style="justify-content:space-between;font-size:13px"><span>Valor declarado</span><strong class="num">${cop(x.v)}</strong></div></div>
+   ${x.none?`<div class="lock" style="background:var(--r-bg)">No cabe en un solo vehículo: divide la carga.</div>`:x.veh==="Sencillo"&&!(+PARAMS.transp.caps.Sencillo.c)?'<div class="lock">El Sencillo no tiene tope de cajas definido: confirma con el proveedor que quepan.</div>':""}`}
+const tOptions=x=>`<div class="scroll-x"><table><thead><tr><th>Opción</th><th>Flete</th><th>Seguro</th><th>Total</th><th>% del valor</th></tr></thead><tbody>${x.opt.map(o=>`<tr ${o.veh===x.sug?'style="background:var(--accent-soft)"':""}><td><strong>${o.veh}</strong>${o.veh===x.sug?'<div class="muted" style="font-size:11px">sugerido</div>':""}</td><td class="num">${o.freight==null?"Cotizar":cop(o.freight)}</td><td class="num">${cop(x.ins)}</td><td class="num">${o.total==null?"—":cop(o.total)}</td><td>${o.total==null||!x.v?"—":`<span class="pill ${Math.round(o.total*100)>=Math.round(x.v*PARAMS.transp.limit)?"r":"g"}">${pct(o.total/x.v)}</span>`}</td></tr>`).join("")}</tbody></table></div>`;
+function viewTransp(){if(!canTransp())return'<div class="empty">Esta sección es para Comercial, Logística y Compras.</div>';
+  const st=TREQ.map(r=>[r,tqStatus(r)]),n=s=>st.filter(x=>x[1]===s).length,open=st.filter(x=>!TQ_DONE.includes(x[1])).map(x=>x[0]),late=open.filter(tLate),done=st.filter(x=>x[1]==="Entregado"&&inPer(x[0].doneAt)).map(x=>x[0]),ok=done.filter(tOnTime);
+  const ship=TTRIPS.filter(t=>["Despachado","Entregado"].includes(t.status)&&inPer(t.shipDate)).map(tCalc),cost=ship.reduce((a,x)=>a+(x.cost||0),0),val=ship.reduce((a,x)=>a+x.v,0),acts=transpActs();
+  const T=[["board","Tablero"],["build","Armar viaje"],["trips","Viajes"],["list","Solicitudes"],...(canRates()?[["rates","Tarifas"]]:[])];if(!T.some(x=>x[0]===S.tTab))S.tTab="board";
+  const mod=MODULES.find(m=>m.id===S.mod)?.name||"",H={board:"Transporte nacional",build:"Armar viaje",trips:"Viajes",list:"Solicitudes de transporte",rates:"Tarifas y sucursales"};
+  return `<div class="page-head"><div><div class="eyebrow">${esc(mod)} · ${perLabel()}</div><h1>${H[S.tTab]}</h1></div><div class="row"><div class="seg">${T.map(([k,l])=>`<button class="${S.tTab===k?"on":""}" data-act="t-tab" data-k="${k}">${l}</button>`).join("")}</div>${["build","rates"].includes(S.tTab)?"":periodField()}<button class="btn primary" data-act="new" data-k="treq">Nueva solicitud</button></div></div>
+  ${S.tTab==="rates"?tRates():`${acts&&S.tTab==="board"?`<div class="lock" style="background:var(--y-bg)"><strong>${acts} pendiente(s) de tu gestión</strong></div>`:""}
+  ${!TRATES.length&&canRates()?'<div class="lock">Todavía no hay tarifas: impórtalas en la pestaña Tarifas para que la app calcule el flete. Mientras tanto, los viajes salen como “Cotizar”.</div>':""}
+  <div class="kpis">${kpi("Sin viaje",n("Solicitado"),"Esperan que se arme el viaje")}${kpi("Por autorizar",TTRIPS.filter(t=>t.status==="Por autorizar").length,"Viajes que llegan al límite")}${kpi("En ruta",n("Despachado"),"Solicitudes despachadas")}${kpi("Vencidas",late.length,"Pasaron el tiempo de su estado",late.length?"r":"")}
+   ${kpi("Flete del periodo",cop(cost),`${ship.length} viaje(s) · ${val?pct(cost/val):"—"} del valor declarado`)}${kpi("Llegaron a tiempo",done.length?Math.round(ok.length/done.length*100)+"%":"—",`${ok.length} de ${done.length} entregadas en el periodo`)}</div>
+  <div class="row"><input id="tq-q" type="search" value="${esc(S.tQ||"")}" data-act="tq-q" placeholder="Buscar: cliente, sucursal, ciudad, pedido, guía, viaje o quien solicita" class="btn" style="flex:1;min-width:220px;max-width:520px"></div>
+  ${S.tTab==="build"?tvBuild():S.tTab==="trips"?tvList():S.tTab==="list"?tqList():tqBoard()}`}`}
+/* ---------- the request ---------- */
+const tHist=o=>(o.history||[]).slice().reverse().map(h=>`<div style="font-size:13px;${h.red?"color:var(--r);font-weight:600":""}"><span class="muted" style="${h.red?"color:var(--r)":""}">${h.ts?fmtTS(h.ts):fmtD(h.at)} · ${esc(userById(h.by).name)}</span> · ${esc(h.text)}</div>`).join("");
+const tNov=(k,id)=>`<div class="row" style="margin-top:8px"><input id="t-nov" class="sup-in" placeholder="Registrar una novedad…"><button class="btn sm" data-act="t-nov" data-k="${k}" data-id="${id}">Registrar</button></div>`;
+const tHead=(eye,h,sub="")=>`<div class="sheet-h"><div><div class="eyebrow">${eye}</div><h2>${h}</h2>${sub?`<div class="muted" style="font-size:13px">${sub}</div>`:""}</div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>`;
+function openTq(id){const r=TREQ.find(x=>x.id===id);if(!r)return closeSheet();const s=tqStatus(r),t=tripOf(r),ms=tqMissing(r),f=(l,v)=>`<div><div class="eyebrow">${l}</div><div>${v||"—"}</div></div>`;
+  const who=u=>`<div class="muted" style="font-size:13px">${u}</div>`,box=(h,y)=>`<div class="card" style="display:grid;gap:10px;background:var(--${y?"y-bg":"surface-2"})">${h}</div>`;
+  const step=s==="Solicitado"?(canTrip()?box(`<strong>Asignar a un viaje</strong>${ms.length?who(`Antes completa: ${esc(ms.join(", "))}.`):who("Júntala con otras de la misma ruta o crea un viaje solo para ella.")}<div class="row">${ms.length?`<button class="btn primary" data-act="tq-edit" data-id="${r.id}">Completar datos</button>`:`<button class="btn primary" data-act="tq-assign" data-id="${r.id}">Asignar a un viaje</button>`}${r.cajas>1&&!ms.length?`<button class="btn" data-act="tq-split" data-id="${r.id}">Dividir en dos</button>`:""}</div>`,1):box(who("Logística o Compras la asignará a un viaje.")))
+    :t&&s!=="Cancelada"?box(`<div class="row" style="justify-content:space-between"><strong>Viaje #${t.num} · ${esc(t.status)}</strong><button class="btn ${s==="Entregado"?"":"primary"}" data-act="tv-open" data-id="${t.id}">Abrir viaje</button></div>${who(`Cargue ${fmtD(t.loadDate)}${t.eta?` · llegada estimada ${fmtD(t.eta)}`:""}${r.guide?` · guía ${esc(r.guide)}`:""}`)}${s==="Despachado"&&canTrip()?`<div class="row"><button class="btn" data-act="tv-deliver" data-id="${t.id}" data-r="${r.id}">Confirmar entrega</button></div>`:""}`):"";
+  sheet(`${tHead(`Solicitud de transporte #${r.num} · ${s}`,esc(r.client),`Creada el ${fmtTS(r.createdAt,r.date)} por ${esc(userById(r.by).name)}`)}
+   ${tLate(r)?`<div class="flag warn" style="padding:8px 10px">${FIRE} ${s==="Despachado"?"Pasó la fecha estimada de llegada":"Pasó el tiempo de este estado"}</div>`:""}${r.cancelled?`<div class="lock" style="background:var(--r-bg)"><strong>Cancelada</strong> · ${esc(r.cancelled.reason)}</div>`:""}
+   ${step}
+   <div class="grid2" style="font-size:14px">${f("Pedido",esc(r.order))}${f("NIT",esc(r.nit))}${f("Sucursal",esc(r.branch))}${f("Destino",esc(tDest(r)))}${f("Dirección",esc(r.address))}${f("Zona",esc(r.zone))}${f("Horario de recibo",esc(r.hours))}${f("Contacto",esc([r.contact,r.phone].filter(Boolean).join(" · ")))}
+    ${f("Origen",esc(r.origin))}${f("Lugar de cargue",esc(r.store))}${f("Se necesita",fmtD(r.needBy))}${f("Cajas",r.cajas)}${f("Volumen",r.m3>0?r.m3.toLocaleString("es-CO")+" m³":"")}${f("Valor declarado",r.value?cop(r.value):"")}${r.doneAt?f("Entregada",`${fmtD(r.doneAt)}${r.recvBy?" · recibió "+esc(r.recvBy):""}`):""}</div>
+   ${r.obs?`<div style="font-size:14px;white-space:pre-wrap"><div class="eyebrow">Observaciones</div>${esc(r.obs)}</div>`:""}
+   <div><div class="eyebrow" style="margin-bottom:6px">Trazabilidad</div>${tHist(r)}${tNov("r",r.id)}</div>
+   <div class="row" style="justify-content:flex-end">${canEditTq(r)?`<button class="btn" data-act="tq-edit" data-id="${r.id}">Editar</button><button class="btn" data-act="tq-cancel" data-id="${r.id}">Cancelar solicitud</button>`:""}${isTop(S.user)&&["Solicitado","Cancelada"].includes(s)?`<button class="btn" data-act="tq-del" data-id="${r.id}" style="color:var(--r)">Eliminar</button>`:""}</div>`)}
+const tOrigins=()=>[...new Map([...TRATES.map(x=>x.origin),"BOGOTA - MOSQUERA","MEDELLIN"].filter(Boolean).map(o=>[tN(o),o])).values()];
+const dirLbl=d=>`${d.name} · ${d.city} · ${d.nit}`;
+function treqForm(r){const x=r||{},fld=(id,l,v,t="text",a="")=>`<div class="field"><label for="${id}">${l}</label><input id="${id}" type="${t}" value="${esc(v??"")}" ${a}></div>`,uniq=a=>[...new Set(a.filter(Boolean))].sort((p,q)=>p.localeCompare(q,"es"));
+  return `${TDIR.length?`<div class="field"><label for="tq-dir">Buscar sucursal</label><input id="tq-dir" list="tq-dirs" data-act="tq-dir" placeholder="Escribe el nombre, la ciudad o el NIT: llena los datos de entrega" autocomplete="off"><datalist id="tq-dirs">${TDIR.map(d=>`<option value="${esc(dirLbl(d))}">`).join("")}</datalist></div>`:""}
+   <div class="grid2"><div class="field"><label for="tq-client">Cliente *</label><input id="tq-client" list="tq-clients" value="${esc(x.client||"")}" autocomplete="off"><datalist id="tq-clients">${uniq([...CLIENTS(),...TDIR.map(d=>d.client)]).map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div>
+    ${fld("tq-nit","NIT",x.nit)}${fld("tq-branch","Sucursal",x.branch)}${fld("tq-order","Número de pedido",x.order)}
+    <div class="field"><label for="tq-city">Ciudad de destino *</label><input id="tq-city" list="tq-cities" value="${esc(x.city||"")}" data-act="tq-city" autocomplete="off"><datalist id="tq-cities">${uniq([...TRATES.map(d=>d.city),...TDIR.map(d=>d.city)]).map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div>
+    ${fld("tq-dept","Departamento *",x.dept)}${fld("tq-addr","Dirección de entrega",x.address)}${fld("tq-zone","Zona",x.zone)}${fld("tq-hours","Horario de recibo",x.hours,"text",'placeholder="Ej.: 7:00 a. m. a 4:00 p. m."')}${fld("tq-contact","Contacto",x.contact)}${fld("tq-phone","Teléfono",x.phone,"tel")}
+    <div class="field"><label for="tq-origin">Origen *</label><select id="tq-origin">${opts(tOrigins(),x.origin||tOrigins()[0])}</select></div><div class="field"><label for="tq-store">Lugar de cargue</label><select id="tq-store">${opts(STORES,x.store||myStores()[0])}</select></div>
+    ${fld("tq-need","Fecha en que se necesita *",x.needBy,"date",r?"":`min="${TODAY_ISO}"`)}${fld("tq-cajas","Cajas *",x.cajas,"number",'min="1" step="1" inputmode="numeric"')}${fld("tq-m3","Volumen (m³)",x.m3||"","number",'min="0" step="any" inputmode="decimal"')}${fld("tq-value","Valor declarado (COP)",x.value||"","number",'min="0" step="any" inputmode="numeric"')}</div>
+   <div class="field"><label for="tq-obs">Observaciones</label><textarea id="tq-obs" rows="2">${esc(x.obs||"")}</textarea></div>
+   <p class="muted" style="margin:0;font-size:13px">Si aún no tienes el pedido, el volumen o el valor declarado, puedes enviarla y completarlos después; sin ellos no se asigna a un viaje.</p>`}
+const TQL={client:"cliente",nit:"NIT",branch:"sucursal",order:"pedido",city:"ciudad",dept:"departamento",address:"dirección",zone:"zona",hours:"horario",contact:"contacto",phone:"teléfono",origin:"origen",store:"lugar de cargue",needBy:"fecha en que se necesita",cajas:"cajas",m3:"volumen",value:"valor declarado",obs:"observaciones"};
+function submitTreq(f){const v=id=>(document.getElementById("tq-"+id)?.value||"").trim(),edit=f.dataset.edit?TREQ.find(x=>x.id===f.dataset.edit):null;
+  const d={client:v("client"),nit:v("nit"),branch:v("branch"),order:v("order"),city:v("city").split(" - ")[0].trim(),dept:v("dept"),address:v("addr"),zone:v("zone"),hours:v("hours"),contact:v("contact"),phone:v("phone"),origin:v("origin"),store:v("store"),needBy:v("need"),cajas:+v("cajas"),m3:Math.max(0,+v("m3")||0),value:Math.max(0,+v("value")||0),obs:v("obs")};
+  if(!d.client)return toast("Escribe el cliente");if(!d.city||!d.dept)return toast("Escribe la ciudad y el departamento de destino");if(!d.needBy)return toast("Escribe la fecha en que se necesita");if(!Number.isInteger(d.cajas)||d.cajas<1)return toast("Las cajas deben ser un número entero mayor que 0");
+  if(edit){if(!canEditTq(edit))return toast("Esta solicitud ya no se puede editar");const t=tripOf(edit);
+    if(t&&tN(t.origin)!==tN(d.origin))return toast("Para cambiar el origen, primero saca la solicitud del viaje");
+    if(t){const m=tqMissing({...edit,...d});if(m.length)return toast(`Está en un viaje: no puede quedar sin ${m.join(", ")}`)}
+    const ch=Object.keys(TQL).filter(k=>String(edit[k]??"")!==String(d[k]??""));Object.assign(edit,d);tLog(edit,ch.length?"Editó · "+ch.map(k=>TQL[k]+": "+(k==="value"?cop(d[k]):d[k]||"—")).join(" · "):"Revisó la solicitud sin cambios");tripTouch(t);closeSheet();renderApp();openTq(edit.id);toast("Solicitud actualizada");return}
+  const r={id:nid("tq"),num:nextNum(TREQ),...d,by:S.user.id,date:TODAY_ISO,createdAt:new Date().toISOString(),moved:TODAY_ISO,trip:"",guide:"",history:[],tasks:[]};
+  tLog(r,"Creó la solicitud");TREQ.push(r);const w=tripTeam(),h=`Asignar viaje a la solicitud de transporte #${r.num} · ${r.client} · ${r.city}`;tTask(r,h,w,PARAMS.transp.stageDays.Solicitado);pNotify(h,w);
+  closeSheet();S.view=navItems().some(n=>n.v==="transp")?"transp":S.view;renderApp();toast(`Solicitud de transporte #${r.num} enviada a Logística`)}
+/* ---------- the trip ---------- */
+function openTrip(id){const t=TTRIPS.find(x=>x.id===id);if(!t)return closeSheet();const x=tCalc(t),ed=canTrip()&&t.status===TQ_Q,live=[TQ_Q,"Por autorizar","Aprobado"].includes(t.status),P=PARAMS.transp,b=ed?tripBlock(t):"";
+  const prev=document.querySelector(".sheet"),keep=prev&&prev.dataset.trip===id?prev.scrollTop:0,dis=ed?"":"disabled";
+  const inp=(k,l,ty,v,a="")=>`<div class="field"><label for="tt-${k}">${l}</label><input id="tt-${k}" type="${ty}" value="${esc(v??"")}" data-act="tt-f" data-id="${t.id}" data-f="${k}" ${a} ${dis}></div>`,chk=(k,l)=>`<label class="row" style="gap:8px;font-size:13px;flex-wrap:nowrap"><input type="checkbox" data-act="tt-f" data-id="${t.id}" data-f="${k}" ${t[k]?"checked":""} ${dis} style="width:17px;height:17px;flex:none"> ${l}</label>`;
+  const who=u=>`<div class="muted" style="font-size:13px">${u}</div>`,box=(h,y)=>`<div class="card" style="display:grid;gap:10px;background:var(--${y||"surface-2"})">${h}</div>`,res=x.cost==null?"":`${esc(x.car)} · ${esc(x.car===CAR_C?PAQ:x.veh)} · <strong>${cop(x.cost)}</strong> · ${pct(x.ratio)} del valor declarado del viaje`;
+  const back=`<button class="btn" data-act="tv-back" data-id="${t.id}">Volver a cotización</button>`;
+  const step=t.status===TQ_Q?(ed?box(`<strong>${b?"Falta para continuar":x.need?"Requiere autorización":"Listo para aprobar"}</strong>${who(b?esc(b)+".":`${res}. ${x.need?`Llega al ${P.limit}%: pasa a autorización.`:`Está por debajo del ${P.limit}%: queda aprobado sin autorización.`}`)}<div class="row"><button class="btn primary" data-act="tv-submit" data-id="${t.id}">${x.need?"Enviar a autorizar":"Aprobar viaje"}</button></div>`,"y-bg"):box(who("Logística o Compras está cotizando este viaje.")))
+   :t.status==="Por autorizar"?(canTAuth()?box(`<strong>Autorizar el viaje completo</strong>${who(`${res}. El límite es ${P.limit}% (${cop(x.v*P.limit/100)}).`)}<div class="row"><button class="btn primary" data-act="tv-auth" data-id="${t.id}">Autorizar</button><button class="btn" data-act="tv-back" data-id="${t.id}">No autorizar</button></div>`,"y-bg"):box(`${who(`${res}. Espera la autorización de ${esc(tAuthorizers().map(u=>u.name).join(" o "))}.`)}${canTrip()?`<div class="row">${back}</div>`:""}`))
+   :t.status==="Aprobado"?box(`<strong>Aprobado</strong>${who(`${res}. ${t.auth?`Autorizó ${esc(userById(t.auth.by).name)} el ${fmtD(t.auth.at)}.`:"No requirió autorización."}`)}${canTrip()?`<div class="row"><button class="btn primary" data-act="tv-ship" data-id="${t.id}">Registrar despacho</button>${back}</div>`:""}`,canTrip()?"y-bg":"")
+   :t.status==="Despachado"?box(`<strong>En ruta</strong>${who(`${res}. Salió el ${fmtD(t.shipDate)} · llegada estimada ${fmtD(t.eta)}${t.guide?` · guía ${esc(t.guide)}`:""}${t.plate?` · placa ${esc(t.plate)}`:""}${t.driver?` · conductor ${esc(t.driver)}`:""}.`)}${canTrip()?`<div class="row"><button class="btn primary" data-act="tv-deliver" data-id="${t.id}">Confirmar entregas</button></div>`:""}`,canTrip()?"y-bg":"")
+   :box(`<strong>${t.status}</strong>${res?who(res+"."):""}`);
+  sheet(`${tHead(`Viaje #${t.num} · ${t.status}`,esc([...new Set(x.l.map(r=>r.city))].join(" → ")||"Sin solicitudes"),`Sale de ${esc(t.origin)} · creado el ${fmtTS(t.createdAt,t.date)} por ${esc(userById(t.by).name)}`)}
+   ${step}
+   <div class="card" style="display:grid;gap:8px"><h2 style="margin:0">Solicitudes en orden de entrega</h2>
+    ${x.l.map((r,i)=>`<div class="task" style="grid-template-columns:auto 1fr auto;align-items:start"><span class="num" style="white-space:nowrap"><strong>${i+1}</strong>${canTrip()&&live&&x.l.length>1?` <button class="icon-btn" data-act="tv-ord" data-id="${t.id}" data-r="${r.id}" data-d="-1" ${i?"":"disabled"} aria-label="Subir">↑</button><button class="icon-btn" data-act="tv-ord" data-id="${t.id}" data-r="${r.id}" data-d="1" ${i<x.l.length-1?"":"disabled"} aria-label="Bajar">↓</button>`:""}</span>
+     <div><button class="btn sm" data-act="tq-open" data-id="${r.id}" style="border:0;padding:0;background:none;font-weight:700;text-align:left">#${r.num} · ${esc(r.client)}</button><div class="muted" style="font-size:12px">${esc(tDest(r))}${r.branch?" · "+esc(r.branch):""}${r.order?" · pedido "+esc(r.order):""}</div><div class="num" style="font-size:12px">${r.cajas} cajas · ${r.m3.toLocaleString("es-CO")} m³ · declarado ${cop(r.value)}${x.cost==null||!x.c?"":` · flete que le toca <strong>${cop(x.cost*r.cajas/x.c)}</strong>`}</div></div>
+     ${r.doneAt?`<span class="pill g">Entregada ${fmtS(r.doneAt)}</span>`:canTrip()&&live?`<button class="btn sm" data-act="tv-out" data-r="${r.id}">Sacar</button>`:"<span></span>"}</div>`).join("")}
+    <span class="muted" style="font-size:12px">El flete se reparte según las cajas de cada solicitud.</span></div>
+   <div class="card" style="display:grid;gap:10px"><h2 style="margin:0">Carga y costo</h2>${tLoad(x)}${t.status===TQ_Q?tOptions(x):""}
+    <div class="grid2">${inp("loadDate","Fecha de cargue *","date",t.loadDate)}
+     <div class="field"><label for="tt-carrier">Transportadora</label><select id="tt-carrier" data-act="tt-f" data-id="${t.id}" data-f="carrier" ${dis}><option value="">Sugerida: ${x.sugCar}</option>${[CAR_V,...(x.coordOk||t.carrier===CAR_C?[CAR_C]:[])].map(c=>`<option ${t.carrier===c?"selected":""}>${c}</option>`).join("")}</select></div>
+     <div class="field"><label for="tt-vehicle">Vehículo</label><select id="tt-vehicle" data-act="tt-f" data-id="${t.id}" data-f="vehicle" ${dis}><option value="">Sugerido: ${x.sug||"dividir la carga"}</option>${[PAQ,...VEHS].filter(k=>tFits(k,x.c,x.m)||t.vehicle===k).map(k=>`<option ${t.vehicle===k?"selected":""}>${k}</option>`).join("")}</select></div>
+     ${inp("other","Otros costos (se suman a la tarifa)","number",t.other,'min="0" step="any"')}</div>
+    <div class="grid2"><div style="display:grid;gap:6px;align-content:start">${inp("quoteV",`Cotización total de ${CAR_V}`,"number",t.quoteV,`min="0" step="any" placeholder="${x.est==null?"No hay tarifa: es obligatoria":"Vacía usa la tarifa: "+cop(x.est)}"`)}${+t.quoteV>0?chk("incV","Incluye seguro y recargos"):""}</div>
+     ${x.coordOk||+t.quoteC>0?`<div style="display:grid;gap:6px;align-content:start">${inp("quoteC",`Cotización total de ${CAR_C}`,"number",t.quoteC,'min="0" step="any"')}${+t.quoteC>0?chk("incC","Incluye seguro y recargos"):chk("noC",`${CAR_C} no cotizó o no cubre la ruta`)}</div>`:""}</div>
+    <span class="muted" style="font-size:12px">La tarifa de un vehículo con varios destinos es la más alta entre ellos; es una referencia hasta tener la cotización.</span></div>
+   <div><div class="eyebrow" style="margin-bottom:6px">Trazabilidad</div>${tHist(t)}${tNov("t",t.id)}</div>`);
+  const sh=document.querySelector(".sheet");if(sh){sh.dataset.trip=id;sh.scrollTop=keep}}
+/* ---------- short forms ---------- */
+const tForm=(k,id,html,btn,extra="")=>`<form id="f" data-k="${k}" data-id="${id}" ${extra} style="display:grid;gap:12px">${html}<div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="close">Cerrar</button><button class="btn primary" type="submit">${btn}</button></div></form>`;
+function askAssign(r){const l=TTRIPS.filter(t=>t.status===TQ_Q&&tN(t.origin)===tN(r.origin)).sort((a,b)=>b.num-a.num);
+  sheet(tHead(`Asignar la solicitud #${r.num} a un viaje`,esc(r.client),`${r.cajas} cajas · ${esc(tDest(r))} · sale de ${esc(r.origin)}`)+tForm("tq-assign",r.id,`<div class="field"><label for="ta-trip">Viaje</label><select id="ta-trip"><option value="">Crear un viaje nuevo</option>${l.map(t=>{const x=tCalc(t);return `<option value="${t.id}">Viaje #${t.num} · ${esc([...new Set(x.l.map(q=>q.city))].join(", "))} · ${x.c} cajas</option>`}).join("")}</select></div><p class="muted" style="margin:0;font-size:13px">Para juntar varias a la vez usa la pestaña Armar viaje.</p>`,"Asignar"))}
+function askCancelTq(r){if(!canEditTq(r)){toast("Solo la cancela quien la solicitó (antes del viaje), Logística, Compras o Gerencia");return}
+  sheet(tHead(`Cancelar la solicitud #${r.num}`,esc(r.client))+tForm("tq-cancel",r.id,'<div class="field"><label for="tc-text">Motivo *</label><textarea id="tc-text" rows="3" required></textarea></div>',"Cancelar solicitud"))}
+function askBack(t){const a=t.status==="Por autorizar"&&canTAuth();if(!a&&!canTrip()){toast("El viaje lo gestiona Logística o Compras");return}
+  sheet(tHead(`${a?"No autorizar":"Volver a cotización"} · viaje #${t.num}`,"¿Qué hay que cambiar?")+tForm("tv-back",t.id,'<div class="field"><label for="tc-text">Motivo *</label><textarea id="tc-text" rows="3" required placeholder="Ej.: esperar más pedidos para llenar el vehículo"></textarea></div>',"Volver a cotización"))}
+function askSplit(r){sheet(tHead(`Dividir la solicitud #${r.num}`,esc(r.client),`Tiene ${r.cajas} cajas. El volumen y el valor declarado se reparten en proporción.`)+tForm("tq-split",r.id,`<div class="field"><label for="ts-n">Cajas que pasan a la solicitud nueva *</label><input id="ts-n" type="number" min="1" max="${r.cajas-1}" step="1" value="${Math.floor(r.cajas/2)}" required></div>`,"Dividir"))}
+function askDispatch(t){if(!canTrip()){toast("Lo despacha Logística o Compras");return}const l=tripReqs(t);
+  sheet(tHead(`Registrar despacho · viaje #${t.num}`,`${esc(t.fixed?.car||t.carrier)} · ${esc(t.vehicle)}`)+tForm("tv-ship",t.id,`<div class="grid2"><div class="field"><label for="sh-date">Fecha de despacho *</label><input id="sh-date" type="date" value="${TODAY_ISO}" max="${TODAY_ISO}" required></div><div class="field"><label for="sh-eta">Llegada estimada *</label><input id="sh-eta" type="date" value="" required></div>
+    <div class="field"><label for="sh-guide">Número de guía *</label><input id="sh-guide"></div><div class="field"><label for="sh-plate">Placa</label><input id="sh-plate"></div><div class="field"><label for="sh-driver">Conductor y celular</label><input id="sh-driver"></div></div>
+    ${l.length>1?`<div class="field"><label>Guía por solicitud, si cada una tiene la suya</label>${l.map(r=>`<label class="row" style="gap:8px;font-size:13px;justify-content:space-between"><span>#${r.num} · ${esc(r.client)} · ${esc(r.city)}</span><input name="sh-g" data-r="${r.id}" class="btn sm" placeholder="La del viaje" aria-label="Guía de la solicitud #${r.num}"></label>`).join("")}</div>`:""}`,"Despachar"))}
+function askDeliver(t,rid){if(!canTrip()){toast("La entrega la confirma Logística o Compras");return}const l=tripReqs(t).filter(r=>!r.doneAt);
+  sheet(tHead(`Confirmar entrega · viaje #${t.num}`,"¿Qué se entregó?")+tForm("tv-deliver",t.id,`<div class="assign-box">${l.map(r=>`<label><input type="checkbox" name="dl-r" value="${r.id}" ${!rid||rid===r.id?"checked":""}> #${r.num} · ${esc(r.client)} · ${esc(r.city)}</label>`).join("")}</div>
+   <div class="grid2"><div class="field"><label for="dl-date">Fecha de entrega *</label><input id="dl-date" type="date" value="${TODAY_ISO}" max="${TODAY_ISO}" min="${t.shipDate||""}" required></div><div class="field"><label for="dl-by">Quién recibió</label><input id="dl-by"></div></div><div class="field"><label for="dl-nov">Novedad</label><textarea id="dl-nov" rows="2" placeholder="Faltantes, averías, devoluciones… (opcional)"></textarea></div>`,"Confirmar entrega"))}
+/* ---------- rates and branches ---------- */
+function tRates(){const ks=[["caja","Caja"],["medio","Medio NHR"],["nhr","NHR"],["turbo","Turbo"],["sencillo","Sencillo"]],q=tN(S.tQ),l=TRATES.filter(x=>!q||tN(x.origin+x.city+x.dept).includes(q)).sort((a,b)=>(a.origin+a.dept+a.city).localeCompare(b.origin+b.dept+b.city,"es"));
+  const c=(x,f,w,n)=>`<input value="${esc(x[f]||"")}" ${n?'type="number" min="0" step="any"':""} data-act="tr-f" data-id="${x.id}" data-f="${f}" class="btn sm" style="width:${w}px" aria-label="${f} de ${esc(x.city||"la tarifa nueva")}" ${n?'placeholder="Cotizar"':""}>`;
+  return `<div class="card" style="display:grid;gap:10px"><h2 style="margin:0">Importar desde Excel</h2><p class="muted" style="margin:0;font-size:14px">Elige el “Formato de programación fletes”. La app toma las tarifas y las sucursales fuera de Bogotá y Funza; las que ya existen se actualizan. Quedan guardadas en los datos compartidos de la empresa.</p>
+    <div class="row"><label class="btn primary" for="tr-file">Importar Excel</label><input type="file" id="tr-file" accept=".xlsx,.xlsm,.xls" hidden data-act="tr-import"><button class="btn" data-act="tr-add">Agregar tarifa</button><span class="muted" style="font-size:13px">${TRATES.length} tarifas · ${TDIR.length} sucursales</span></div></div>
+   <div class="row"><input id="tq-q" type="search" value="${esc(S.tQ||"")}" data-act="tq-q" placeholder="Buscar por origen, ciudad o departamento" class="btn" style="flex:1;min-width:220px;max-width:460px"></div>
+   <div class="card scroll-x"><table><thead><tr><th>Origen</th><th>Destino</th><th>Departamento</th>${ks.map(k=>`<th>${k[1]}</th>`).join("")}<th></th></tr></thead><tbody>${l.map(x=>`<tr><td>${c(x,"origin",170)}</td><td>${c(x,"city",150)}</td><td>${c(x,"dept",140)}</td>${ks.map(k=>`<td>${c(x,k[0],105,1)}</td>`).join("")}<td><button class="icon-btn" data-act="tr-del" data-id="${x.id}" aria-label="Eliminar tarifa">✕</button></td></tr>`).join("")}</tbody></table>${l.length?"":'<div class="empty">Sin tarifas.</div>'}</div>
+   <p class="example-note">Una tarifa vacía significa que hay que cotizar. Los cambios no afectan los viajes que ya se aprobaron.</p>`}
+async function importTransp(file){try{toast("Leyendo el archivo…");await loadXLSX();const wb=XLSX.read(await file.arrayBuffer(),{type:"array"}),S0=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:""}),s=x=>String(x??"").trim(),num=x=>typeof x==="number"&&x>0?Math.round(x*100)/100:0;
+    let ra=0,ru=0,da=0,du=0;const names={};
+    const tabs=wb.SheetNames.map(S0);
+    tabs.forEach(R=>{const h=(R[0]||[]).map(tN);if(h[0]==="NIT"&&h[1]==="NOMBRE")R.slice(1).forEach(r=>{if(s(r[0]))names[s(r[0])]=s(r[1])})});
+    const keyR=x=>tN(x.origin)+"|"+cityK(x.city)+"|"+deptK(x.dept),keyD=x=>tN(x.nit)+"|"+tN(x.name)+"|"+cityK(x.city)+"|"+tN(x.address),MR=new Map(TRATES.map(x=>[keyR(x),x])),MD=new Map(TDIR.map(x=>[keyD(x),x]));
+    tabs.forEach(R=>{
+      const i=R.slice(0,15).findIndex(r=>r.some(c=>/^ORIGEN/.test(tN(c)))&&r.some(c=>tN(c)==="DESTINO")&&r.some(c=>/^MEDIONHR/.test(tN(c))));
+      if(i>=0){const h=R[i].map(tN),ix=re=>h.findIndex(c=>re.test(c)),K={origin:ix(/^ORIGEN/),city:ix(/^DESTINO$/),dept:ix(/^DEPARTAMENTO/),caja:ix(/^CAJA/),medio:ix(/^MEDIONHR/),nhr:ix(/^NHR/),turbo:ix(/^TURBO/),sencillo:ix(/^SENCILLO/)},g=(r,k)=>K[k]<0?"":r[K[k]];
+        R.slice(i+1).forEach(r=>{const o={origin:s(g(r,"origin")),city:s(g(r,"city")),dept:s(g(r,"dept"))};if(!o.origin||!o.city)return;["caja","medio","nhr","turbo","sencillo"].forEach(k=>o[k]=num(g(r,k)));if(!["caja","medio","nhr","turbo","sencillo"].some(k=>o[k]))return;
+          const e=MR.get(keyR(o));if(e){Object.assign(e,o);ru++}else{const n={id:nid("tr"),...o};TRATES.push(n);MR.set(keyR(n),n);ra++}})}
+      const h=(R[0]||[]).map(tN);if(["NIT","NOM","DIR","CIU"].every(c=>h.includes(c))){const g=(r,k)=>s(r[h.indexOf(k)]);
+        R.slice(1).forEach(r=>{const [city,...d]=g(r,"CIU").split(" - "),nit=g(r,"NIT"),name=g(r,"NOM");if(!nit||!name||!city||/^(BOGOTA|FUNZA)/.test(tN(city))||(h.includes("ESTADO")&&g(r,"ESTADO")&&g(r,"ESTADO")!=="A"))return;
+          const o={nit,name,client:names[nit]||name,address:g(r,"DIR"),city:city.trim(),dept:d.join(" - ").trim(),phone:h.includes("CEL")&&g(r,"CEL")||(h.includes("TEL")?g(r,"TEL"):""),contact:h.includes("CONTACTO")?g(r,"CONTACTO"):"",zone:h.includes("NOMZONA")?g(r,"NOMZONA"):""};
+          const e=MD.get(keyD(o));if(e){Object.assign(e,o);du++}else{const n={id:nid("td"),...o};TDIR.push(n);MD.set(keyD(n),n);da++}})}});
+    if(!(ra+ru+da+du))return toast("No encontré tarifas ni sucursales en ese archivo");
+    renderView();toast(`Tarifas: ${ra} nuevas, ${ru} actualizadas · Sucursales: ${da} nuevas, ${du} actualizadas`)}
+  catch(e){toast("No se pudo leer el archivo: "+e.message)}}
+/* settings (Gerencia) */
+function transpParams(){const P=PARAMS.transp,p=(k,v,l,u)=>pInput("transp."+k,v,l,u),ppl=activeTeam().filter(u=>isTop(u)||u.mods.some(m=>T_MODS.includes(m))||P.auth.includes(u.id));
+  return `<div class="card c12" style="display:grid;gap:12px"><h2 style="margin:0">Transporte nacional</h2>
+   <div><div class="eyebrow" style="margin-bottom:6px">Quién autoriza los viajes que llegan al límite</div><div class="assign-box">${ppl.map(u=>`<label><input type="checkbox" data-act="tp-auth" value="${u.id}" ${P.auth.includes(u.id)?"checked":""}> ${esc(u.name)} <span class="muted" style="font-size:12px">${roleName(u)}</span></label>`).join("")}</div><span class="muted" style="font-size:12px">Basta con una de las personas marcadas. Si no marcas a nadie, autoriza Gerencia.</span></div>
+   <div class="row" style="gap:16px">${p("limit",P.limit,"Se autoriza desde este costo del viaje sobre el valor declarado","%")}${p("ins",P.ins,"Seguro sobre el valor declarado","%")}${p("coordMax",P.coordMax,`También se cotiza con ${CAR_C} hasta`,"cajas")}</div>
+   <div class="row" style="gap:16px">${p("paq.c",P.paq.c,"Paquetería: menos de","cajas")}${p("paq.m",P.paq.m,"Paquetería: menos de","m³")}${VEHS.map(k=>p(`caps.${k}.c`,P.caps[k].c,`${k}: hasta`,k==="Sencillo"?"cajas (0 = sin tope)":"cajas")+p(`caps.${k}.m`,P.caps[k].m,`${k}: hasta`,"m³")).join("")}</div>
+   <div class="row" style="gap:16px">${Object.keys(P.stageDays).map(k=>p("stageDays."+k,P.stageDays[k],"Tiempo en "+k,"días")).join("")}</div></div>`}
+/* ---------- events ---------- */
+document.addEventListener("click",ev=>{const el=ev.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;if(!/^(tq|tv|tb|tr|t)-/.test(a)||!S.user)return;
+  const t=TTRIPS.find(x=>x.id===el.dataset.id),r=TREQ.find(x=>x.id===(el.dataset.r||el.dataset.id)),again=()=>{renderApp();if(t)openTrip(t.id)};
+  if(a==="t-tab"){S.tTab=el.dataset.k;renderView();return}
+  if(a==="tq-open"){if(DRAG_DONE){DRAG_DONE=false;return}return openTq(el.dataset.id)}
+  if(a==="tv-open")return openTrip(el.dataset.id);
+  if(a==="tq-edit"){closeSheet();return form("treq",{edit:el.dataset.id})}
+  if(a==="tq-assign")return askAssign(r);if(a==="tq-split")return askSplit(r);if(a==="tq-cancel")return askCancelTq(r);
+  if(a==="tq-del"){if(!isTop(S.user)||!r||!["Solicitado","Cancelada"].includes(tqStatus(r))||!confirm(`¿Eliminar la solicitud de transporte #${r.num} de ${r.client}? No se puede deshacer.`))return;
+    TASKS.splice(0,TASKS.length,...TASKS.filter(k=>!(r.tasks||[]).includes(k.id)));TREQ.splice(TREQ.indexOf(r),1);closeSheet();renderApp();toast(`Solicitud #${r.num} eliminada`);return}
+  if(a==="t-nov"){const o=el.dataset.k==="t"?t:r,x=document.getElementById("t-nov").value.trim();if(!x)return toast("Escribe la novedad");tLog(o,"Novedad: "+x);renderView();el.dataset.k==="t"?openTrip(o.id):openTq(o.id);toast("Novedad registrada");return}
+  if(a==="tv-submit"){if(submitTrip(t)){toast(`Viaje #${t.num}: ${t.status}`);again()}return}
+  if(a==="tv-auth"){if(authTrip(t)){toast(`Viaje #${t.num}: ${t.status}`);again()}return}
+  if(a==="tv-back")return askBack(t);if(a==="tv-ship")return askDispatch(t);if(a==="tv-deliver")return askDeliver(t,el.dataset.r);
+  if(a==="tv-out"){if(!canTrip())return;const tr=tripOf(r);if(!tr||["Despachado","Entregado"].includes(tr.status))return;unassignTq(r);renderApp();tr.status==="Cancelado"?closeSheet():openTrip(tr.id);toast(`La solicitud #${r.num} vuelve a Solicitado`);return}
+  if(a==="tv-ord"){if(!canTrip())return;const l=tripReqs(t),i=l.indexOf(r),j=i+ +el.dataset.d;if(!l[j])return;[l[i],l[j]]=[l[j],l[i]];l.forEach((x,k)=>x.ord=k+1);again();return}
+  if(a==="tb-zone"){const ids=el.dataset.ids.split(",").filter(Boolean),all=ids.every(i=>S.tSel.includes(i));S.tSel=all?S.tSel.filter(i=>!ids.includes(i)):[...new Set([...S.tSel,...ids])];return keepY()}
+  if(a==="tb-new"||a==="tb-add"){const x=assignTq(TREQ.filter(q=>S.tSel.includes(q.id)),a==="tb-add"?TTRIPS.find(q=>q.id===document.getElementById("tb-trip").value):null);if(!x)return;S.tSel=[];renderApp();openTrip(x.id);toast(`Viaje #${x.num} con ${tripReqs(x).length} solicitud(es)`);return}
+  if(!canRates())return;
+  if(a==="tr-add"){S.tQ="";TRATES.push({id:nid("tr"),origin:tOrigins()[0],city:"",dept:"",caja:0,medio:0,nhr:0,turbo:0,sencillo:0});renderView();document.querySelector(`[data-act="tr-f"][data-id="${TRATES.at(-1).id}"][data-f="city"]`)?.focus();return}
+  if(a==="tr-del"){const i=TRATES.findIndex(x=>x.id===el.dataset.id);if(i<0||!confirm(`¿Eliminar la tarifa a ${TRATES[i].city||"este destino"}?`))return;TRATES.splice(i,1);keepY();toast("Tarifa eliminada")}
+});
+function keepY(){const m=document.getElementById("main"),y=m.scrollTop;renderView();m.scrollTop=y}
+document.addEventListener("change",ev=>{const el=ev.target,a=el.dataset?.act;if(!a)return;
+  if(a==="tb-sel"){S.tSel=el.checked?[...S.tSel,el.value]:S.tSel.filter(i=>i!==el.value);return keepY()}
+  if(a==="tq-dir"){const d=TDIR.find(x=>dirLbl(x)===el.value);if(!d)return;Object.entries({client:d.client,nit:d.nit,branch:d.name,city:d.city,dept:d.dept,addr:d.address,zone:d.zone,contact:d.contact,phone:d.phone}).forEach(([k,v])=>{const i=document.getElementById("tq-"+k);if(i)i.value=v||""});return}
+  if(a==="tq-city"){const d=document.getElementById("tq-dept"),x=[...TRATES,...TDIR].find(q=>q.dept&&cityK(q.city)===cityK(el.value));if(d&&!d.value&&x)d.value=x.dept;return}
+  if(a==="tt-f"){const t=TTRIPS.find(x=>x.id===el.dataset.id),f=el.dataset.f;if(!t||t.status!==TQ_Q||!canTrip())return;const v=el.type==="checkbox"?el.checked:el.type==="number"?(el.value===""?"":Math.max(0,+el.value||0)):el.value;if(t[f]===v)return;
+    t[f]=v;if(f==="quoteV")t.incV=false;if(f==="quoteC"){t.incC=false;if(v)t.noC=false}
+    const L={loadDate:"la fecha de cargue",carrier:"la transportadora",vehicle:"el vehículo",quoteV:`la cotización de ${CAR_V}`,quoteC:`la cotización de ${CAR_C}`,other:"otros costos",incV:"seguro y recargos incluidos",incC:"seguro y recargos incluidos",noC:`${CAR_C} no cotizó`};
+    tLog(t,`Cambió ${L[f]}: ${typeof v==="boolean"?(v?"sí":"no"):f==="loadDate"?fmtS(v):typeof v==="number"?cop(v):v||"sugerido"}`);renderView();openTrip(t.id);return}
+  if(a==="tp-auth"){if(!isGer())return;const s=new Set(PARAMS.transp.auth);el.checked?s.add(el.value):s.delete(el.value);PARAMS.transp.auth=[...s];keepY();toast("Autorizadores actualizados");return}
+  if(!canRates())return;
+  if(a==="tr-f"){const x=TRATES.find(q=>q.id===el.dataset.id);if(!x)return;x[el.dataset.f]=el.type==="number"?Math.max(0,+el.value||0):el.value.trim().toUpperCase();scheduleSave();return}
+  if(a==="tr-import"){const f=el.files[0];el.value="";if(f)importTransp(f)}
+});
+document.addEventListener("input",ev=>{const el=ev.target;if(el.dataset?.act!=="tq-q")return;S.tQ=el.value;const pos=el.selectionStart;renderView();const i=document.getElementById("tq-q");i.focus();i.setSelectionRange(pos,pos)});
+document.addEventListener("submit",ev=>{const f=ev.target,k=f.dataset?.k;if(!k||!/^(tq|tv)-/.test(k))return;ev.preventDefault();ev.stopImmediatePropagation();
+  const v=id=>(document.getElementById(id)?.value||"").trim(),r=TREQ.find(x=>x.id===f.dataset.id),t=TTRIPS.find(x=>x.id===f.dataset.id),end=m=>{closeSheet();renderApp();toast(m)};
+  if(k==="tq-assign"){const x=assignTq([r],v("ta-trip")?TTRIPS.find(q=>q.id===v("ta-trip")):null);if(!x)return;closeSheet();renderApp();openTrip(x.id);toast(`Solicitud #${r.num} en el viaje #${x.num}`);return}
+  if(k==="tq-split"){const n=+v("ts-n");if(tqStatus(r)!=="Solicitado"||!canTrip())return toast("Solo se divide antes de asignarla a un viaje");if(!Number.isInteger(n)||n<1||n>=r.cajas)return toast(`Escribe entre 1 y ${r.cajas-1} cajas`);
+    const p=n/r.cajas,m=r3(r.m3*p),w=Math.round(r.value*p),q={...JSON.parse(JSON.stringify(r)),id:nid("tq"),num:nextNum(TREQ),cajas:n,m3:m,value:w,parent:r.id,history:[],tasks:[],createdAt:new Date().toISOString(),date:TODAY_ISO,moved:TODAY_ISO};
+    tLog(r,`Dividió la solicitud: ${n} de ${r.cajas} cajas pasan a la #${q.num}`);r.cajas-=n;r.m3=r3(r.m3-m);r.value-=w;tLog(q,`Viene de dividir la solicitud #${r.num}`);TREQ.push(q);end(`Quedaron las solicitudes #${r.num} (${r.cajas} cajas) y #${q.num} (${n} cajas)`);return}
+  const why=v("tc-text");
+  if(k==="tq-cancel"){if(!why)return toast("Escribe el motivo");if(!canEditTq(r))return toast("Esta solicitud ya no se puede cancelar");const from=tqStatus(r);if(r.trip)unassignTq(r,"se canceló");r.cancelled={by:S.user.id,at:TODAY_ISO,reason:why};tCloseTasks(r);tLog(r,`${from} → Cancelada · Motivo: ${why}`,true);if(r.by!==S.user.id)pNotify(`Solicitud de transporte #${r.num} cancelada · ${r.client}`,[userById(r.by)].filter(u=>u.email));end(`Solicitud #${r.num} cancelada`);return}
+  if(k==="tv-back"){if(!why)return toast("Escribe el motivo");const a=t.status==="Por autorizar"&&canTAuth();if(!["Por autorizar","Aprobado"].includes(t.status)||!(a||canTrip()))return toast("Este viaje ya no puede volver a cotización");tripBack(t,`${a?"no autorizado por "+S.user.name:"devuelto"} · ${why}`,true);if(a)pNotify(`Viaje #${t.num} no autorizado: revisar`,tripTeam());end(`Viaje #${t.num}: vuelve a cotización`);return}
+  if(k==="tv-ship"){if(t.status!=="Aprobado"||!canTrip())return toast("El viaje no está aprobado");if(t.sig!==tSig(t)){tripTouch(t);closeSheet();renderApp();return}
+    const d=v("sh-date"),eta=v("sh-eta"),g=v("sh-guide"),own=[...f.querySelectorAll("input[name=sh-g]")];if(!d||!eta)return toast("Escribe las dos fechas");if(eta<d)return toast("La llegada no puede ser antes del despacho");if(!g&&!(own.length&&own.every(i=>i.value.trim())))return toast("Escribe el número de guía");
+    Object.assign(t,{shipDate:d,eta,guide:g,plate:v("sh-plate").toUpperCase(),driver:v("sh-driver")});tripReqs(t).forEach(q=>{q.guide=(own.find(i=>i.dataset.r===q.id)?.value.trim())||g;tLog(q,`Despachado en el viaje #${t.num} · guía ${q.guide} · llega ${fmtS(eta)}`)});
+    setTripStatus(t,"Despachado",`${g?"guía "+g+" · ":""}llegada estimada ${fmtS(eta)}`);end(`Viaje #${t.num} despachado`);return}
+  if(k==="tv-deliver"){if(t.status!=="Despachado"||!canTrip())return toast("El viaje no está en ruta");const ids=[...f.querySelectorAll("input[name=dl-r]:checked")].map(i=>i.value),d=v("dl-date");if(!ids.length)return toast("Marca lo que se entregó");if(!d)return toast("Escribe la fecha de entrega");
+    const l=tripReqs(t).filter(q=>ids.includes(q.id)&&!q.doneAt);l.forEach(q=>{q.doneAt=d;q.recvBy=v("dl-by");tLog(q,`Despachado → Entregado · ${fmtS(d)}${q.recvBy?" · recibió "+q.recvBy:""}`);if(v("dl-nov"))tLog(q,"Novedad en la entrega: "+v("dl-nov"),true)});
+    tLog(t,`Entregó ${l.map(q=>"#"+q.num).join(", ")}`);const left=tripReqs(t).filter(q=>!q.doneAt).length;pNotify(`Entregado: solicitud(es) de transporte ${l.map(q=>"#"+q.num).join(", ")}`,[...new Set(l.map(q=>q.by))].map(userById).filter(u=>u.email));if(!left)setTripStatus(t,"Entregado","se entregó todo");end(left?`Entrega registrada · faltan ${left}`:`Viaje #${t.num} entregado completo`)}
+},true);
+
 /* ---------- dashboards to PDF: letter pages that never cut a card, KPI, table row or list line; every page has the title, date and who exported it ---------- */
 const PDF_LIBS=["https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js","https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"];
 const loadJs=u=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${u}"]`))return ok();const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>ko(new Error("no se pudo cargar el generador de PDF (revisa la conexión)"));document.head.appendChild(s)});
