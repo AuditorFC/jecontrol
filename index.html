@@ -196,6 +196,8 @@ td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .shift.T2{background:var(--accent-soft);color:var(--accent);border-color:transparent}
 .shift.D{background:var(--surface-2);color:var(--muted);display:inline-block}
 .malla td{padding:6px 4px}
+.aj-box{position:sticky;left:12px;width:max-content;max-width:calc(100vw - 90px);flex-wrap:wrap}
+.aj-box input,.aj-box select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
 .count-t input{padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);font-variant-numeric:tabular-nums}
 .crit{font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--r);border:1px solid var(--r);border-radius:4px;padding:0 4px;margin-left:6px}
 
@@ -897,7 +899,7 @@ function openEvent(id){
     ${sc?`<div class="row" style="justify-content:space-between"><div><div class="eyebrow">${cnt?"Exactitud del conteo":"Calificación"}</div><div class="big-score num">${pct(sc.total)}</div></div>
       <div class="sync"><span><span class="dot" style="background:#0A64C9"></span>En Outlook</span><span><span class="dot" style="background:#1D7044"></span>Guardada en Excel</span></div></div>
       ${cnt?`<div class="muted" style="font-size:13px">${sc.n} referencias contadas · ${sc.exact} sin diferencia · ${sc.dif.toLocaleString("es-CO")} unidades de diferencia</div>
-        ${difRows.length?`<div class="scroll-x"><table><thead><tr><th>Referencia</th><th>Sistema</th><th>Físico</th><th>Diferencia</th></tr></thead><tbody>${difRows.map(r=>`<tr><td>${esc(r.sku)} · ${esc(r.name)}</td><td class="num">${r.sys}</td><td class="num">${r.fis}</td><td class="num"><span class="pill ${r.fis-r.sys<0?"r":"y"}">${r.fis-r.sys>0?"+":""}${r.fis-r.sys}</span></td></tr>`).join("")}</tbody></table></div>`:""}`
+        ${difRows.length?`<div class="scroll-x"><table><thead><tr><th>Referencia</th><th>Sistema</th><th>Físico</th><th>Diferencia</th><th>Ajuste</th></tr></thead><tbody>${difRows.map(r=>`<tr><td>${esc(r.sku)} · ${esc(r.name)}</td><td class="num">${r.sys}</td><td class="num">${r.fis}</td><td class="num"><span class="pill ${r.fis-r.sys<0?"r":"y"}">${r.fis-r.sys>0?"+":""}${r.fis-r.sys}</span></td><td>${r.adj?`${esc(adjText(r))}<br>${adjPill(r)}`:"—"}</td></tr>`).join("")}</tbody></table></div>`:""}`
       :`<div>${sc.secs.map(s=>`<div class="hbar"><span>${esc(s.name)}</span><span class="track"><span class="fill" style="display:block;width:${(s.score||0)*100}%"></span></span><span class="val">${pct(s.score)}</span></div>`).join("")}</div>`}`
      :vis&&e.doneAt?`<div><div class="eyebrow" style="margin-bottom:6px">Checklist · ${visitDone(e)} revisados</div>${tpl.items.map(it=>`<div class="task" style="grid-template-columns:auto 1fr"><span class="pill ${e.checks?.[it.id]?"g":"n"}">${e.checks?.[it.id]?"✓":"—"}</span><div><div>${esc(it.t)}</div>${e.obs?.[it.id]?`<div class="muted" style="font-size:13px">${esc(e.obs[it.id])}</div>`:""}</div></div>`).join("")}</div>`
      :`<div class="lock">${st==="r"?`Esta visita estaba programada y no se realizó.${e.resched?" Ya fue reprogramada.":""}`:"Calificación: <strong>Pendiente</strong>"}</div>`}
@@ -922,7 +924,7 @@ let RUN=null;
 function startRun(e){
   const tpl=tplById(e.tpl);
   RUN={ev:e,answers:{...(e.answers||{})},notes:{},tasks:{},tdue:{},ttime:{},photos:JSON.parse(JSON.stringify(e.photos||{})),gnote:"",
-    rows:(e.rows||e.products||tpl.products||[]).map(r=>({sku:r.sku,name:r.name,sys:r.sys??"",fis:r.fis??""})),adjTask:true,adjUser:e.assignee||S.user.id,
+    rows:(e.rows||e.products||tpl.products||[]).map(r=>({sku:r.sku,name:r.name,sys:r.sys??"",fis:r.fis??"",...(r.adj?{adj:{...r.adj}}:{})})),adjTask:true,adjUser:e.assignee||S.user.id,
     checks:{...(e.checks||{})},obs:{...(e.obs||{})},stage:"",extra:[],comp:e.companion?{on:true,...e.companion}:{on:false,name:"",cargo:""}};
   // whole warehouse by aisle: one set of answers per aisle (an edit keeps the aisles it was done with)
   if(e.aisle==="*"&&!isCount(tpl)&&!isVisit(tpl)){const as=e.partNames?Object.entries(e.partNames).map(([id,name])=>({id,name,resp:e.partResp?.[id]||""})):aislesOf(e.store).map(a=>({...a}));
@@ -981,12 +983,12 @@ function viewCount(e,tpl){
   const sc=countScore(tpl,RUN.rows);
   return `${runHeader(e,tpl,"Exactitud",pct(sc.total),`<span id="run-sub">${sc.n} de ${RUN.rows.length} referencias contadas</span> · Calificación por exactitud en unidades`)}${mxLists()}
   <section class="sec"><div class="sec-h"><h3>Referencias a contar</h3><span class="row" style="gap:8px"><button class="btn sm" data-act="paste-open">Pegar cantidades del sistema</button><button class="btn sm" data-act="add-row">+ Referencia</button></span></div>
-   <div class="scroll-x"><table class="count-t"><thead><tr><th>Código</th><th>Producto</th><th>Sistema</th><th>Físico</th><th>Diferencia</th><th></th></tr></thead><tbody>
+   <div class="scroll-x"><table class="count-t"><thead><tr><th>Código</th><th>Producto</th><th>Sistema</th><th>Físico</th><th>Diferencia</th><th>Ajuste</th><th></th></tr></thead><tbody>
    ${RUN.rows.map((r,i)=>`<tr><td><input id="cs-${i}" value="${esc(r.sku)}" list="mx-codes" data-act="crow" data-i="${i}" data-f="sku" style="width:110px"></td>
      <td><input id="cn-${i}" value="${esc(r.name)}" list="mx-names" data-act="crow" data-i="${i}" data-f="name" style="min-width:180px;width:100%"></td>
      <td><input id="cy-${i}" type="number" inputmode="numeric" value="${r.sys}" data-act="crow" data-i="${i}" data-f="sys" style="width:84px"></td>
      <td><input id="cf-${i}" type="number" inputmode="numeric" value="${r.fis}" data-act="crow" data-i="${i}" data-f="fis" style="width:84px"></td>
-     <td class="num" id="cd-${i}">${difCell(r)}</td><td>${photoBtn("row"+i,(RUN.photos["row"+i]||[]).length)}</td></tr>`).join("")}
+     <td class="num" id="cd-${i}">${difCell(r)}</td><td>${adjCheck(r,i,"run")}</td><td>${photoBtn("row"+i,(RUN.photos["row"+i]||[]).length)}</td></tr>${adjSub(r,i,"run",7)}`).join("")}
    </tbody></table></div>
    <div class="q-extra" style="margin:12px 16px;background:var(--surface-2)"><label class="row" style="gap:6px"><input type="checkbox" id="adj-task" data-act="adj-task" ${RUN.adjTask?"checked":""}> Crear tarea de ajuste por las diferencias para</label>
      <select id="adj-user" data-act="adj-user" style="padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface)">${activeTeam().map(u=>`<option value="${u.id}" ${RUN.adjUser===u.id?"selected":""}>${esc(u.name)}</option>`).join("")}</select></div>
@@ -1015,7 +1017,7 @@ function viewVisit(e,tpl){
 function difCell(r){if(r.sys===""||r.fis==="")return'<span class="muted">—</span>';const d=+r.fis-+r.sys;return d===0?'<span class="pill g">0</span>':`<span class="pill ${d<0?"r":"y"}">${d>0?"+":""}${d}</span>`}
 function refreshCount(i){
   const tpl=tplById(RUN.ev.tpl),sc=countScore(tpl,RUN.rows);
-  document.getElementById("cd-"+i).innerHTML=difCell(RUN.rows[i]);
+  document.getElementById("cd-"+i).innerHTML=difCell(RUN.rows[i]);const ap=document.getElementById("ajp-run-"+i);if(ap)ap.innerHTML=adjPill(RUN.rows[i]);
   document.getElementById("run-score").textContent=pct(sc.total);
   document.getElementById("run-sub").textContent=`${sc.n} de ${RUN.rows.length} referencias contadas`;
 }
@@ -1023,7 +1025,7 @@ function finishRun(){
   const e=RUN.ev;const tpl=tplById(e.tpl);const wasDone=!!e.doneAt;let made=0;
   if(isCount(tpl)){
     e.rows=RUN.rows.filter(r=>r.sku||r.name);
-    const dif=e.rows.filter(r=>r.sys!==""&&r.fis!==""&&+r.fis!==+r.sys);
+    const dif=e.rows.filter(r=>r.sys!==""&&r.fis!==""&&+r.fis!==+r.sys&&!adjOk(r));
     if(dif.length&&RUN.adjTask){TASKS.unshift(TK(`Ajustar ${dif.length} referencia(s) con diferencia en el conteo`,e.store,RUN.adjUser,addDays(TODAY_ISO,PARAMS.tasks.countDays),e.mods[0],"Conteo "+fmtD(e.date)));made++}
   }else if(isVisit(tpl)){
     if(RUN.comp.on&&(!RUN.comp.name.trim()||!RUN.comp.cargo.trim()))return toast("Escribe el nombre y el cargo de quien acompañó la visita");
@@ -1282,6 +1284,7 @@ function viewDashOps(){
     <div class="card c6"><h2>Exactitud de inventario por bodega</h2>${C.byStore.map(s=>`<div class="hbar"><span>${esc(s.st)}</span><span class="track"><span class="fill" style="display:block;width:${(s.v||0)*100}%"></span></span><span class="val">${pct(s.v)}</span></div>`).join("")}
       <p class="example-note" style="margin-top:8px">Promedio de los conteos cíclicos del rango.</p></div>
     <div class="card c6"><h2>Referencias con más diferencia</h2>${C.topDif.length?`<div class="scroll-x"><table><thead><tr><th>Referencia</th><th>Veces</th><th>Unidades</th></tr></thead><tbody>${C.topDif.map(d=>`<tr><td>${esc(d.label)}</td><td class="num">${d.n}</td><td class="num">${d.u.toLocaleString("es-CO")}</td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">Sin diferencias en el rango.</div>'}</div>
+    ${C.list.length?provCard(C.list):""}
     <div class="card c12"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Notas de seguimiento</h2><span class="muted" style="font-size:13px">${notes.length} en el rango</span></div>
       ${notes.slice(0,6).map(n=>`<div class="task" style="grid-template-columns:1fr auto"><div><div>${esc(n.text)}</div><div class="muted" style="font-size:12px">${esc(n.store)} · ${fmtD(n.date)}</div></div><span class="av">${initials(userById(n.by).name)}</span></div>`).join("")||'<div class="empty">Sin notas en el rango.</div>'}</div>
   </div>
@@ -1324,19 +1327,24 @@ function countAgg(list){
 const monthCounts=(ym,st)=>visibleEvents().filter(e=>isCount(tplById(e.tpl))&&e.date.startsWith(ym)&&(st==="all"||e.store===st));
 const rangeCounts=(from,to,st)=>visibleEvents().filter(e=>isCount(tplById(e.tpl))&&e.date>=from&&e.date<=to&&(st==="all"||e.store===st));
 function viewCountMonth(){
-  const {from,to}=S.per;const all=rangeCounts(from,to,S.cs);const done=all.filter(e=>e.doneAt).sort((a,b)=>a.date<b.date?-1:1);
+  const {from,to}=S.per,sup=supOf(),psel=S.cp&&S.cp!=="all"?S.cp:null;
+  // with a supplier chosen, only its products are added up; the saved counts are not touched
+  const onlyP=l=>psel?l.map(e=>e.doneAt?{...e,rows:(e.rows||[]).filter(r=>sup(r)===psel)}:e).filter(e=>!e.doneAt||e.rows.some(rowOk)):l;
+  const base=rangeCounts(from,to,S.cs),provs=[...new Set([...base.filter(e=>e.doneAt).flatMap(e=>(e.rows||[]).filter(rowOk).map(sup)),...(psel?[psel]:[])])].sort((a,b)=>a.localeCompare(b,"es"));
+  const all=onlyP(base);const done=all.filter(e=>e.doneAt).sort((a,b)=>a.date<b.date?-1:1);
   const prog=all.filter(e=>e.kind==="programada"),progDone=prog.filter(e=>e.doneAt).length,miss=all.filter(e=>status(e)==="r").length;
   const A=countAgg(done);
   // the previous period has the same length and ends the day before
   const len=daysBetween(from,to)+1,pTo=addDays(from,-1),pFrom=addDays(from,-len);
-  const P=countAgg(rangeCounts(pFrom,pTo,S.cs).filter(e=>e.doneAt));
+  const P=countAgg(onlyP(rangeCounts(pFrom,pTo,S.cs)).filter(e=>e.doneAt));
   const delta=A.acc!=null&&P.acc!=null?A.acc-P.acc:null;
   const byStore=myStores().filter(s=>S.cs==="all"||s===S.cs).map(st=>{const d=done.filter(e=>e.store===st);return{st,n:d.length,...countAgg(d)}});
   const refs={};done.forEach(e=>(e.rows||[]).forEach(r=>{if(r.sys===""||r.fis==="")return;const o=refs[r.sku]=refs[r.sku]||{sku:r.sku,name:r.name,n:0,falt:0,sobr:0};o.n++;const d=+r.fis-+r.sys;if(d<0)o.falt-=d;else o.sobr+=d}));
   const top=Object.values(refs).filter(r=>r.falt||r.sobr).sort((a,b)=>(b.falt+b.sobr)-(a.falt+a.sobr)).slice(0,8);
-  return `<div class="page-head"><div><div class="eyebrow">Informe de conteos cíclicos · ${perLabel()}</div><h1>Acumulado del periodo</h1></div>
+  return `<div class="page-head"><div><div class="eyebrow">Informe de conteos cíclicos · ${perLabel()}${psel?" · Proveedor: "+esc(psel):""}</div><h1>Acumulado del periodo</h1></div>
    <div class="row">${periodField()}<button class="btn primary sm" data-act="new" data-k="count">Nuevo conteo</button></div></div>
-   <div class="row">${["all",...myStores()].map(s=>`<button class="btn sm ${S.cs===s?"dark":""}" data-act="cm-store" data-s="${esc(s)}">${s==="all"?"Todas las bodegas":esc(s)}</button>`).join("")}</div>
+   <div class="row">${["all",...myStores()].map(s=>`<button class="btn sm ${S.cs===s?"dark":""}" data-act="cm-store" data-s="${esc(s)}">${s==="all"?"Todas las bodegas":esc(s)}</button>`).join("")}
+    <select data-act="cm-sup" class="btn" aria-label="Filtrar por proveedor"><option value="all">Todos los proveedores</option>${provs.map(p=>`<option value="${esc(p)}" ${p===psel?"selected":""}>${esc(p)}</option>`).join("")}</select></div>
    <div class="kpis">
     ${kpi("Exactitud del periodo",pct(A.acc),delta==null?"Sin datos del periodo anterior":`${delta>=0?"▲":"▼"} ${(Math.abs(delta)*100).toFixed(1)} pts frente a los ${len} días anteriores`)}
     ${kpi("Conteos realizados",done.length,`${progDone} de ${prog.length} programados${miss?` · ${miss} no realizado(s)`:""}`,miss?"r":"")}
@@ -1350,6 +1358,7 @@ function viewCountMonth(){
     <div class="card c7"><h2>Conteos del periodo</h2>${done.length?`<div class="scroll-x"><table><thead><tr><th>Fecha</th><th>Bodega</th><th>Ref.</th><th>Faltan</th><th>Sobran</th><th>Exactitud</th><th></th></tr></thead><tbody>
       ${done.slice().reverse().map(e=>{const a=countAgg([e]);return `<tr><td class="num">${fmtD(e.date)}</td><td><strong>${esc(e.store)}</strong></td><td class="num">${a.refs}</td><td class="num">${a.falt}</td><td class="num">${a.sobr}</td><td class="num"><strong>${pct(a.acc)}</strong></td><td><button class="btn sm" data-act="countrep" data-id="${e.id}">Ver informe</button></td></tr>`}).join("")}</tbody></table></div>`:'<div class="empty">No hay conteos en estas fechas. Usa el botón + y elige Conteo cíclico.</div>'}</div>
     <div class="card c5"><h2>Referencias con diferencia</h2>${top.length?`<div class="scroll-x"><table><thead><tr><th>Referencia</th><th>Conteos</th><th>Faltan</th><th>Sobran</th></tr></thead><tbody>${top.map(r=>`<tr><td>${esc(r.sku)}<div class="muted" style="font-size:12px">${esc(r.name)}</div></td><td class="num">${r.n}</td><td class="num">${r.falt||"—"}</td><td class="num">${r.sobr||"—"}</td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">Sin diferencias.</div>'}</div>
+    ${provCard(done)}
    </div>
    <p class="example-note">La exactitud del periodo suma todas las diferencias sobre todas las unidades en sistema que se contaron. Datos de ejemplo.</p>`;
 }
@@ -1373,7 +1382,8 @@ function viewCountDay(){
   const e=EVENTS.find(x=>x.id===S.repId);if(!e||!e.doneAt)return'<div class="card empty">No se encontró el conteo.</div>';
   const A=countAgg([e]);const ym=e.date.slice(0,7);const mon=monthCounts(ym,e.store).filter(x=>x.doneAt);const M=countAgg(mon);
   const photos=Object.values(e.photos||{}).flat();
-  const rows=(e.rows||[]).filter(r=>r.sys!==""&&r.fis!=="").map(r=>({...r,d:+r.fis-+r.sys})).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
+  const sup=supOf(),edA=canAdj(e);
+  const rows=(e.rows||[]).map((r,i)=>({...r,i,d:+r.fis-+r.sys})).filter(rowOk).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
   return `<div class="page-head"><div><div class="eyebrow">Informe del conteo · ${fmtD(e.date)}</div><h1>${esc(e.store)}</h1><div class="muted" style="font-size:13px">${esc(tplById(e.tpl).name)} · ${esc(userById(e.assignee).name)}</div></div>
    <button class="btn" data-act="cm-go" data-ym="${ym}" data-s="${esc(e.store)}">Ver acumulado del mes</button></div>
    <div class="kpis">
@@ -1383,8 +1393,8 @@ function viewCountDay(){
     ${kpi("Sobrantes",A.sobr.toLocaleString("es-CO"),"Unidades",A.sobr?"y":"")}
     ${kpi(`Acumulado de ${MES[+ym.slice(5)-1]}`,pct(M.acc),`${mon.length} conteo(s) en ${esc(e.store)}`)}
    </div>
-   <div class="card"><h2>Detalle por referencia</h2><div class="scroll-x"><table><thead><tr><th>Código</th><th>Producto</th><th>Sistema</th><th>Físico</th><th>Diferencia</th><th>% dif.</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr><td class="num">${esc(r.sku)}</td><td>${esc(r.name)}</td><td class="num">${r.sys}</td><td class="num">${r.fis}</td><td class="num">${difCell(r)}</td><td class="num">${r.sys?(Math.abs(r.d)/r.sys*100).toFixed(1).replace(".",",")+"%":"—"}</td></tr>`).join("")}</tbody></table></div></div>
+   <div class="card"><h2>Detalle por referencia</h2><p class="muted" id="aj-kpi" style="margin:0 0 8px;font-size:13px">${adjKpi(e)}</p><div class="scroll-x"><table><thead><tr><th>Código</th><th>Producto</th><th>Proveedor</th><th>Sistema</th><th>Físico</th><th>Diferencia</th><th>% dif.</th><th>Ajuste</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td class="num">${esc(r.sku)}</td><td>${esc(r.name)}</td><td>${esc(sup(r))}</td><td class="num">${r.sys}</td><td class="num">${r.fis}</td><td class="num">${difCell(r)}</td><td class="num">${r.sys?(Math.abs(r.d)/r.sys*100).toFixed(1).replace(".",",")+"%":"—"}</td><td>${edA?adjCheck(r,r.i,"rep"):r.adj?`${esc(adjText(r))}<br>${adjPill(r)}`:"—"}</td></tr>${edA?adjSub(r,r.i,"rep",8):""}`).join("")}</tbody></table></div></div>
    ${photos.length?`<div class="card"><h2>Fotos</h2><div class="thumbs">${photos.map(p=>`<img src="${p}" alt="Foto del conteo">`).join("")}</div></div>`:""}
    ${(e.notes||[]).length?`<div class="card"><h2>Notas</h2>${e.notes.map(n=>`<p style="margin:0 0 6px">${esc(n.text)} <span class="muted" style="font-size:12px">· ${esc(userById(n.by).name)}</span></p>`).join("")}</div>`:""}
    <p class="example-note">En la versión real este informe queda guardado en SharePoint y en el Excel de seguimiento.</p>`;
@@ -2304,21 +2314,60 @@ const prDay=ds=>{const l=PORDERS.filter(o=>o.status!=="Rechazado"&&(o.start||o.d
 
 /* ---------- Matriz de productos (Logística): suggestions for counts, purchases and production ---------- */
 const PRODS=[];
-const mxLists=()=>`<datalist id="mx-codes">${PRODS.map(p=>`<option value="${esc(p.code)}">${esc(p.name)}</option>`).join("")}</datalist><datalist id="mx-names">${PRODS.map(p=>`<option value="${esc(p.name)}">${esc(p.code)}</option>`).join("")}</datalist><datalist id="mx-all">${PRODS.map(p=>`<option value="${esc(p.code+" · "+p.name)}">`).join("")}</datalist>`;
-const mxFind=t=>{t=String(t||"").trim().toLowerCase();if(!t)return null;return PRODS.find(p=>(p.code+" · "+p.name).toLowerCase()===t)||PRODS.find(p=>p.code.toLowerCase()===t)||PRODS.find(p=>p.name.toLowerCase()===t)||null};
+// thousands of products: the suggestion lists only hold the ones that match what is being typed
+const mxLists=()=>'<datalist id="mx-codes"></datalist><datalist id="mx-names"></datalist><datalist id="mx-all"></datalist>';
+function mxFill(el){const id=el.getAttribute?.("list");if(!/^mx-/.test(id||""))return;const dl=document.getElementById(id);if(!dl)return;const w=el.value.toLowerCase().split(/[\s·]+/).filter(Boolean),out=[];
+  for(const p of PRODS){const t=(p.code+" "+p.name).toLowerCase();if(w.every(x=>t.includes(x))){out.push(p);if(out.length>=40)break}}
+  dl.innerHTML=out.map(p=>id==="mx-codes"?`<option value="${esc(p.code)}">${esc(p.name)}</option>`:id==="mx-names"?`<option value="${esc(p.name)}">${esc(p.code)}</option>`:`<option value="${esc(p.code+" · "+p.name)}">`).join("")}
+document.addEventListener("focusin",ev=>mxFill(ev.target));document.addEventListener("input",ev=>mxFill(ev.target),true);
+// several products share the same name: the code is only filled in when the name belongs to one
+const mxByName=t=>{const l=PRODS.filter(p=>p.name===t);return l.length===1?l[0]:null};
+/* only UN and UND are used for units, whatever typing slip came in; KG, PC, CJ, PQ… stay as they are */
+const normUnit=u=>{const t=String(u||"").toUpperCase().replace(/[^A-ZÑ]/g,"");return!t||/^(U|UN|UNN|UIN|UJN|UNH|UNI|UNID|UNIDAD)$/.test(t)?"UN":/^(UD|UDS|UND|UNDS)$/.test(t)?"UND":t};
+/* supplier of a product, looked up by code in the master: counts keep their data untouched */
+const NO_SUP="Sin proveedor";
+function supOf(){const m=new Map(PRODS.map(p=>[normS(p.code),String(p.sup||"").trim()||NO_SUP]));return r=>m.get(normS(r.sku))||NO_SUP}
+const rowOk=r=>r.sys!==""&&r.fis!==""&&r.sys!=null&&r.fis!=null;
+const same=(a,b)=>Math.abs(a-b)<1e-6,qtyTxt=n=>(+n.toFixed(3)).toLocaleString("es-CO");
+const adjOk=r=>!!r.adj&&r.adj.qty!==""&&rowOk(r)&&same(+r.sys+ +r.adj.qty,+r.fis);
+function provAgg(list){const sup=supOf(),m={};list.forEach(e=>(e.rows||[]).filter(rowOk).forEach(r=>{const k=sup(r),o=m[k]=m[k]||{k,n:0,nd:0,aj:0,sys:0,falt:0,sobr:0},d=+r.fis-+r.sys;o.n++;o.sys+=+r.sys;if(d){o.nd++;if(adjOk(r))o.aj++}if(d<0)o.falt-=d;else o.sobr+=d}));
+  return Object.values(m).sort((a,b)=>(b.falt+b.sobr)-(a.falt+a.sobr)||a.k.localeCompare(b.k,"es"))}
+function provCard(list){const l=provAgg(list);return `<div class="card c12 scroll-x"><h2>Conteos por proveedor</h2>${l.length?`<table><thead><tr><th>Proveedor</th><th>Ref. contadas</th><th>Con diferencia</th><th>Ajustadas</th><th>Faltan</th><th>Sobran</th><th>Exactitud</th></tr></thead><tbody>${l.map(o=>`<tr><td><strong>${esc(o.k)}</strong></td><td class="num">${o.n}</td><td class="num">${o.nd||"—"}</td><td class="num">${o.nd?`<span class="pill ${o.aj===o.nd?"g":"y"}">${o.aj} de ${o.nd}</span>`:"—"}</td><td class="num">${o.falt?qtyTxt(o.falt):"—"}</td><td class="num">${o.sobr?qtyTxt(o.sobr):"—"}</td><td class="num"><strong>${pct(o.sys?Math.max(0,1-(o.falt+o.sobr)/o.sys):o.falt+o.sobr?0:1)}</strong></td></tr>`).join("")}</tbody></table>`:'<div class="empty">Sin conteos en el periodo.</div>'}</div>`}
+/* adjustment of a counted product: optional, it never changes Sistema, Físico nor the difference */
+const canAdj=e=>isTop(S.user)||isAdminOf(S.user,"log")||e.assignee===S.user.id;
+const adjRow=(ctx,i)=>ctx==="run"?RUN?.rows[i]:EVENTS.find(x=>x.id===S.repId)?.rows[i];
+function adjPill(r){if(!r.adj)return"";if(!rowOk(r))return'<span class="pill n">Falta contar</span>';if(r.adj.qty==="")return'<span class="pill y">Falta la cantidad</span>';return adjOk(r)?'<span class="pill g">✓ Sistema igual al físico</span>':`<span class="pill r">No cuadra: quedaría en ${qtyTxt(+r.sys+ +r.adj.qty)}</span>`}
+const adjText=r=>r.adj?`${r.adj.qty===""?"Sin cantidad":(+r.adj.qty>0?"+":"")+qtyTxt(+r.adj.qty)}${r.adj.doc?" · doc. "+r.adj.doc:""} · ${userById(r.adj.by).name}`:"";
+const adjCheck=(r,i,ctx)=>`<label class="row" style="gap:6px;flex-wrap:nowrap;white-space:nowrap;cursor:pointer;font-size:13px"><input type="checkbox" data-act="aj-on" data-ctx="${ctx}" data-i="${i}" ${r.adj?"checked":""} style="width:17px;height:17px;flex:none"> Hacer ajuste</label>`;
+function adjSub(r,i,ctx,cols){const a=r.adj||{qty:"",doc:"",by:S.user.id},us=activeTeam().slice();if(a.by&&!us.some(u=>u.id===a.by))us.push({id:a.by,name:userById(a.by).name});const d=`data-ctx="${ctx}" data-i="${i}"`;
+  return `<tr id="aj-${ctx}-${i}" ${r.adj?"":"hidden"}><td colspan="${cols}" style="background:var(--surface-2)"><div class="row aj-box" style="gap:12px;align-items:end">
+   <div class="field"><label>Cantidad del ajuste</label><input type="number" step="any" data-act="aj-f" data-f="qty" ${d} value="${a.qty}" placeholder="Ej.: -5" style="width:120px" aria-label="Cantidad del ajuste"></div>
+   <div class="field"><label>N.º de documento</label><input data-act="aj-f" data-f="doc" ${d} value="${esc(a.doc)}" placeholder="Ej.: AJ-0001" style="width:150px" aria-label="Número de documento del ajuste"></div>
+   <div class="field"><label>Quién lo hizo</label><select data-act="aj-f" data-f="by" ${d} aria-label="Quién hizo el ajuste">${us.map(u=>`<option value="${u.id}" ${u.id===a.by?"selected":""}>${esc(u.name)}</option>`).join("")}</select></div>
+   <span id="ajp-${ctx}-${i}" style="padding-bottom:8px">${adjPill(r)}</span></div></td></tr>`}
+document.addEventListener("change",ev=>{const el=ev.target,a=el.dataset?.act;if(a!=="aj-on"&&a!=="aj-f")return;const {ctx,i,f}=el.dataset,r=adjRow(ctx,+i);if(!r)return;
+  const e=ctx==="rep"?EVENTS.find(x=>x.id===S.repId):null;if(e&&!canAdj(e))return;const log=t=>{if(e)(e.log=e.log||[]).push({by:S.user.id,at:TODAY_ISO,text:t})},nm=r.name||r.sku,tr=document.getElementById(`aj-${ctx}-${i}`);
+  if(a==="aj-on"){if(el.checked)r.adj={qty:"",doc:"",by:S.user.id,at:TODAY_ISO,reg:S.user.id};
+    else{if((r.adj?.qty!==""||r.adj?.doc)&&!confirm(`¿Quitar el ajuste de ${nm}?`)){el.checked=true;return}log(`Quitó el ajuste de ${nm} (${adjText(r)})`);delete r.adj;tr.querySelectorAll("input").forEach(x=>x.value="");tr.querySelector("select").value=S.user.id}
+    tr.hidden=!r.adj;if(r.adj)tr.querySelector("input").focus()}
+  else if(r.adj){r.adj[f]=f==="qty"?(el.value===""?"":+el.value):el.value.trim();r.adj.at=TODAY_ISO;r.adj.reg=S.user.id;log(`Ajuste de ${nm}: ${adjText(r)}`)}
+  document.getElementById(`ajp-${ctx}-${i}`).innerHTML=adjPill(r);if(e){const k=document.getElementById("aj-kpi");if(k)k.innerHTML=adjKpi(e);scheduleSave()}});
+function adjKpi(e){const d=(e.rows||[]).filter(r=>rowOk(r)&&!same(+r.sys,+r.fis)),n=d.filter(adjOk).length;return d.length?`${n} de ${d.length} diferencia(s) ajustadas: el sistema quedó igual al físico.`:"Sin diferencias por ajustar."}
+document.addEventListener("change",ev=>{if(ev.target.dataset?.act==="cm-sup"){S.cp=ev.target.value;renderView()}});
+const mxFind=t=>{t=String(t||"").trim().toLowerCase();if(!t)return null;return PRODS.find(p=>(p.code+" · "+p.name).toLowerCase()===t)||PRODS.find(p=>p.code.toLowerCase()===t)||(l=>l.length===1?l[0]:null)(PRODS.filter(p=>p.name.toLowerCase()===t))};
 function viewMatriz(){
   const ed=isAdmin(),q=(S.mxq||"").toLowerCase().trim();
-  const list=PRODS.filter(p=>!q||`${p.code} ${p.name} ${p.unit} ${p.group||p.cat||""} ${p.sub||""} ${p.brand||""}`.toLowerCase().includes(q)).sort((a,b)=>!a.code?-1:!b.code?1:a.code.localeCompare(b.code,"es",{numeric:true}));
-  const show=S.mxAll?list:list.slice(0,200);
+  const list=PRODS.filter(p=>!q||`${p.code} ${p.name} ${p.unit} ${p.group||p.cat||""} ${p.sub||""} ${p.brand||""} ${p.sup||""}`.toLowerCase().includes(q)).sort((a,b)=>!a.code?-1:!b.code?1:a.code.localeCompare(b.code,"es",{numeric:true}));
+  const show=list.slice(0,S.mxAll||200);
   const cell=(p,f,w)=>ed?`<input id="mx-${f}-${p.id}" value="${esc(p[f]||"")}" data-act="mx-f" data-id="${p.id}" data-f="${f}" style="${w};padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface)" aria-label="${f}">`:esc(p[f]||"—");
   return `<div class="page-head"><div><div class="eyebrow">Logística</div><h1>Matriz de productos</h1></div>
     ${ed?`<div class="row"><label class="btn" for="mx-file">Importar Excel o CSV</label><input type="file" id="mx-file" accept=".xlsx,.xls,.csv,.txt" hidden data-act="mx-import"><button class="btn primary" data-act="mx-add">Agregar producto</button></div>`:""}</div>
-  <div class="row"><input id="mx-q" type="search" value="${esc(S.mxq||"")}" data-act="mx-q" placeholder="Buscar por código, nombre, unidad o categoría" class="btn" style="flex:1;min-width:220px;max-width:460px"><span class="muted" style="font-size:13px">${list.length} de ${PRODS.length} productos</span></div>
-  <div class="card scroll-x"><table><thead><tr><th>Código</th><th>Producto</th><th>Unidad</th><th>Grupo</th><th>Subgrupo</th><th>Marca</th>${ed?"<th></th>":""}</tr></thead><tbody>
-   ${show.map(p=>{if(p.cat&&!p.group){p.group=p.cat;delete p.cat}return `<tr><td>${cell(p,"code","width:110px")}</td><td>${cell(p,"name","min-width:260px;width:100%")}</td><td>${cell(p,"unit","width:64px")}</td><td>${cell(p,"group","width:130px")}</td><td>${cell(p,"sub","width:130px")}</td><td>${cell(p,"brand","width:120px")}</td>${ed?`<td><button class="icon-btn" data-act="mx-del" data-id="${p.id}" aria-label="Eliminar producto">✕</button></td>`:""}</tr>`}).join("")}</tbody></table>
-   ${list.length>show.length?`<div style="padding:10px"><button class="btn sm" data-act="mx-all">Ver los ${list.length} productos</button></div>`:""}
-   ${PRODS.length?"":`<div class="empty">Todavía no hay productos.${ed?" Importa tu archivo de Excel o CSV: la app reconoce las columnas Código y Nombre (o Producto, Descripción), y si las tiene, Unidad, Grupo, Subgrupo y Marca.":""}</div>`}</div>
-  <p class="example-note">Estos productos aparecen como sugerencia al escribir en los conteos cíclicos, al programar conteos de productos específicos y en las solicitudes de compra y de producción.${ed?" Al importar, los códigos que ya existen se actualizan y los nuevos se agregan.":""}</p>`;
+  <div class="row"><input id="mx-q" type="search" value="${esc(S.mxq||"")}" data-act="mx-q" placeholder="Buscar por código, nombre, unidad, categoría, marca o proveedor" class="btn" style="flex:1;min-width:220px;max-width:460px"><span class="muted" style="font-size:13px">${list.length} de ${PRODS.length} productos</span></div>
+  <div class="card scroll-x"><table><thead><tr><th>Código</th><th>Producto</th><th>Unidad</th><th>Grupo</th><th>Subgrupo</th><th>Marca</th><th>Proveedor</th>${ed?"<th></th>":""}</tr></thead><tbody>
+   ${show.map(p=>{if(p.cat&&!p.group){p.group=p.cat;delete p.cat}return `<tr><td>${cell(p,"code","width:110px")}</td><td>${cell(p,"name","min-width:260px;width:100%")}</td><td>${cell(p,"unit","width:64px")}</td><td>${cell(p,"group","width:130px")}</td><td>${cell(p,"sub","width:130px")}</td><td>${cell(p,"brand","width:120px")}</td><td>${cell(p,"sup","width:220px")}</td>${ed?`<td><button class="icon-btn" data-act="mx-del" data-id="${p.id}" aria-label="Eliminar producto">✕</button></td>`:""}</tr>`}).join("")}</tbody></table>
+   ${list.length>show.length?`<div style="padding:10px"><button class="btn sm" data-act="mx-all">Ver más</button> <span class="muted" style="font-size:13px">Mostrando ${show.length} de ${list.length}. Usa el buscador para encontrar uno más rápido.</span></div>`:""}
+   ${PRODS.length?"":`<div class="empty">Todavía no hay productos.${ed?" Importa tu archivo de Excel o CSV: la app reconoce las columnas Código y Nombre (o Producto, Descripción), y si las tiene, Unidad, Grupo, Subgrupo, Marca y Proveedor.":""}</div>`}</div>
+  <p class="example-note">Estos productos aparecen como sugerencia al escribir en los conteos cíclicos, al programar conteos de productos específicos y en las solicitudes de compra y de producción.${ed?" Al importar, los códigos que ya existen se actualizan, los nuevos se agregan y los que no estén en el archivo se conservan.":""}</p>`;
 }
 function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";s.onload=ok;s.onerror=()=>ko(new Error("no se pudo cargar el lector de Excel"));document.head.appendChild(s)})}
 async function importMatrix(file){
@@ -2328,13 +2377,15 @@ async function importMatrix(file){
     else{toast("Leyendo el archivo…");await loadXLSX();const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""})}
     // exact column names first (Código, Nombre, Unidad, Grupo, Subgrupo, Marca), then looser ones; "Cód Grupo" and similar are not the product code
     const low=r=>r.map(c=>String(c).toLowerCase().trim());const isC=c=>/^(c[oó]d(igo)?\.?|c[oó]digo (del )?(producto|art[ií]culo|item)|ref(erencia)?|sku|item)$/.test(c),isN=c=>/^(nombre|descripci[oó]n|producto|art[ií]culo)/.test(c);
-    const h=rows.slice(0,15).findIndex(r=>low(r).some(isC)&&low(r).some(isN));let ci=0,ni=1,ui=-1,gi=-1,si=-1,bi=-1;
+    const h=rows.slice(0,15).findIndex(r=>low(r).some(isC)&&low(r).some(isN));let ci=0,ni=1,ui=-1,gi=-1,si=-1,bi=-1,pi=-1;
     if(h>=0){const r=low(rows[h]);ci=r.findIndex(isC);ni=r.findIndex((c,i)=>i!==ci&&isN(c));ui=r.findIndex(c=>/^(unidad|und|um|u\.m\.?|medida|unidad de medida)$/.test(c));
-      gi=r.findIndex(c=>/^(grupo|l[ií]nea|categor[ií]a|familia)$/.test(c));si=r.findIndex(c=>/^sub ?grupo$|^subl[ií]nea$|^subcategor/.test(c));bi=r.findIndex(c=>/^marca$/.test(c))}
+      gi=r.findIndex(c=>/^(grupo|l[ií]nea|categor[ií]a|familia)$/.test(c));si=r.findIndex(c=>/^sub ?grupo$|^subl[ií]nea$|^subcategor/.test(c));bi=r.findIndex(c=>/^marca$/.test(c));pi=r.findIndex(c=>/^(nombre (del )?)?proveedor$/.test(c));if(ni===pi)ni=r.findIndex((c,i)=>i!==ci&&i!==pi&&isN(c))}
     const col=(r,i)=>i>=0?String(r[i]??"").trim():"";
+    const byCode=new Map(PRODS.map(p=>[p.code,p]));
     let add=0,upd=0;rows.slice(h+1).forEach(r=>{const code=col(r,ci),name=col(r,ni);if(!code&&!name)return;
-      const o={code,name,unit:col(r,ui).toUpperCase(),group:col(r,gi),sub:col(r,si),brand:col(r,bi)};const x=code?PRODS.find(p=>p.code===code):null;
-      if(x){["name","unit","group","sub","brand"].forEach(k=>{if(o[k])x[k]=o[k]});delete x.cat;upd++}else{PRODS.push({id:nid("mx"),...o,unit:o.unit||"UN"});add++}});
+      const o={code,name,unit:col(r,ui)?normUnit(col(r,ui)):"",group:col(r,gi),sub:col(r,si),brand:col(r,bi),sup:col(r,pi)};const x=code?byCode.get(code):null;
+      if(x){["name","unit","group","sub","brand","sup"].forEach(k=>{if(o[k])x[k]=o[k]});delete x.cat;upd++}else{const n={id:nid("mx"),...o,unit:o.unit||"UN"};PRODS.push(n);if(code)byCode.set(code,n);add++}});
+    PRODS.forEach(p=>{const u=normUnit(p.unit);if(u!==p.unit)p.unit=u});
     S.mxq="";renderView();toast(`${add} producto(s) nuevo(s) · ${upd} actualizado(s)`);
   }catch(e){toast("No se pudo leer el archivo: "+e.message)}
 }
@@ -2613,7 +2664,7 @@ document.addEventListener("click",ev=>{
    case"prwk":{const d=+el.dataset.d;S.prWk=d?addDays(S.prWk,d):addDays(TODAY_ISO,-((TODAY.getDay()+6)%7));renderView();break}
    case"mx-add":S.mxq="";PRODS.unshift({id:nid("mx"),code:"",name:"",unit:"UN",cat:""});renderView();document.getElementById("mx-code-"+PRODS[0].id)?.focus();break;
    case"mx-del":{const i=PRODS.findIndex(x=>x.id===el.dataset.id);const p=PRODS[i];PRODS.splice(i,1);renderView();toast(`${p.name||p.code||"Producto"} eliminado de la matriz`);break}
-   case"mx-all":S.mxAll=true;renderView();break;
+   case"mx-all":S.mxAll=(S.mxAll||200)+300;renderView();break;
    case"cp-add":{const q=document.getElementById("f-cp-q"),m=mxFind(q.value);if(!m)return toast("Ese producto no está en la Matriz de productos");if(!FORM_PRODS.includes(m))FORM_PRODS.push(m);q.value="";drawCP();q.focus();break}
    case"cp-del":FORM_PRODS.splice(+el.dataset.i,1);drawCP();break;
    case"pf":S.pf=el.dataset.k;renderView();break;
@@ -2672,9 +2723,9 @@ document.addEventListener("change",ev=>{
    case"o-item":{const o=PORDERS.find(x=>x.id===el.dataset.id),it=o.items[+el.dataset.k],f=el.dataset.f,old=it[f];let val=el.value.trim();if(f==="qty"||f==="made")val=val===""?"":Math.max(0,+val);
      if(String(old)===String(val))break;it[f]=val;
      if(f==="code"){const m=PRODS.find(p=>p.code===val);if(m&&!it.name){it.name=m.name;it.unit=m.unit||it.unit;document.getElementById("oi-n"+el.dataset.k).value=m.name}}
-     if(f==="name"){const m=PRODS.find(p=>p.name===val);if(m&&!it.code){it.code=m.code;document.getElementById("oi-c"+el.dataset.k).value=m.code}}
+     if(f==="name"){const m=mxByName(val);if(m&&!it.code){it.code=m.code;document.getElementById("oi-c"+el.dataset.k).value=m.code}}
      if(f==="made")oLog(o,`Registró producido: ${it.name} · ${val} de ${it.qty}`);else if(o.status!=="Solicitado"||old!==""&&old!=null&&old!==0)oLog(o,`Editó ${({code:"el código",name:"el producto",qty:"la cantidad a producir"})[f]} de ${it.name||"un producto"}: ${old===""||old==null?"—":old} → ${val===""?"—":val}`);renderView();break}
-   case"mx-f":{const p=PRODS.find(x=>x.id===el.dataset.id),val=el.value.trim();if(el.dataset.f==="code"&&val&&PRODS.some(x=>x!==p&&x.code===val)){el.value=p.code;return toast("Ese código ya existe en la matriz")}p[el.dataset.f]=val;break}
+   case"mx-f":{const p=PRODS.find(x=>x.id===el.dataset.id),val=el.value.trim();if(el.dataset.f==="code"&&val&&PRODS.some(x=>x!==p&&x.code===val)){el.value=p.code;return toast("Ese código ya existe en la matriz")}p[el.dataset.f]=el.dataset.f==="unit"?(el.value=normUnit(val)):val;break}
    case"mx-import":{const file=el.files[0];el.value="";if(file)importMatrix(file);break}
    case"sched-tpl":{const w=document.getElementById("f-cp-w");if(w)w.hidden=!isCount(tplById(el.value));refreshAisle();break}
    case"cpm":document.getElementById("f-cp-box").hidden=el.value!=="some";break;
@@ -2737,7 +2788,7 @@ document.addEventListener("input",ev=>{
   // product suggestions from the Matriz: picking a code fills the name and the other way around
   const mxUnit=(id,m)=>{const u=document.getElementById(id);if(u&&m.unit&&(!u.value||u.value==="UN"))u.value=m.unit};
   if(el.dataset.mxc){const m=PRODS.find(p=>p.code===el.value.trim()),n=document.getElementById(el.dataset.mxc);if(m){if(n&&!n.value)n.value=m.name;mxUnit(el.dataset.mxc.replace(/d(\d+)$/,"u$1"),m)}}
-  if(el.dataset.mxn){const m=PRODS.find(p=>p.name===el.value.trim()),c=document.getElementById(el.dataset.mxn);if(m){if(c&&!c.value)c.value=m.code;mxUnit(el.dataset.mxn.replace(/c(\d+)$/,"u$1"),m)}}
+  if(el.dataset.mxn){const m=mxByName(el.value.trim()),c=document.getElementById(el.dataset.mxn);if(m){if(c&&!c.value)c.value=m.code;mxUnit(el.dataset.mxn.replace(/c(\d+)$/,"u$1"),m)}}
   if(!RUN)return;
   if(el.dataset.act==="comp")RUN.comp[el.dataset.f]=el.value;
   if(el.dataset.act==="gnote")RUN.gnote=el.value;
@@ -2745,7 +2796,7 @@ document.addEventListener("input",ev=>{
   if(el.dataset.act==="xtask")RUN.extra[+el.dataset.i][el.dataset.f]=el.value;
   if(el.dataset.act==="crow"){const i=+el.dataset.i,r=RUN.rows[i];const f=el.dataset.f;r[f]=(f==="sys"||f==="fis")?(el.value===""?"":+el.value):el.value;if(f==="sys"||f==="fis")refreshCount(i);
     if(f==="sku"){const m=PRODS.find(p=>p.code===el.value.trim());if(m&&!r.name){r.name=m.name;document.getElementById("cn-"+i).value=m.name}}
-    if(f==="name"){const m=PRODS.find(p=>p.name===el.value.trim());if(m&&!r.sku){r.sku=m.code;document.getElementById("cs-"+i).value=m.code}}}
+    if(f==="name"){const m=mxByName(el.value.trim());if(m&&!r.sku){r.sku=m.code;document.getElementById("cs-"+i).value=m.code}}}
 });
 /* drag and drop: deals between pipeline stages, visits/audits between calendar days.
    Mouse drags at once; touch after a short press so normal scrolling still works */
@@ -2949,7 +3000,7 @@ async function pullOthers(){
     if(changed){enforceOwner();const me=TEAM.find(u=>u.email?.toLowerCase()===ME.email);if(me)S.user=me;softRender()}
   }catch(e){SYNC_ERR=e.message;refreshSync()}
 }
-function softRender(){if(document.querySelector(".sheet")||S.view==="run"||document.getElementById("app").hidden)return;QUIET=true;try{renderApp()}finally{QUIET=false}}
+function softRender(){if(document.querySelector(".sheet")||String(document.activeElement?.dataset?.act||"").startsWith("aj-")||S.view==="run"||document.getElementById("app").hidden)return;QUIET=true;try{renderApp()}finally{QUIET=false}}
 function refreshSync(){const box=document.getElementById("sync-box");if(box)box.outerHTML=syncBox()}
 function syncBox(){
   if(!ACCOUNT)return `<div id="sync-box" class="sync" style="padding:0 12px"><span>Sin conectar</span></div>`;
