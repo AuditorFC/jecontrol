@@ -895,7 +895,8 @@ function visitCard(e){const st=status(e),sc=evScore(e);const bar={y:"var(--y-bar
 function openEvent(id){
   const e=EVENTS.find(x=>x.id===id);const st=status(e);const tpl=tplById(e.tpl);const cnt=isCount(tpl),vis=isVisit(tpl);S.evId=id;const edA=cnt&&!!e.doneAt&&canAdj(e);
   const sc=e.doneAt&&!vis?(cnt?countScore(tpl,e.rows):score(tpl,e.answers)):null;
-  const tasks=TASKS.filter(t=>t.store===e.store&&!t.done);
+  // a count only lists the tasks created from it; tasks from before they carried the count's id are recognised by warehouse and origin
+  const tasks=TASKS.filter(t=>!t.done&&(cnt?(t.evId?t.evId===e.id:t.store===e.store&&t.from==="Conteo "+fmtD(e.date)):t.store===e.store));
   const photos=Object.values(e.photos||{}).flat();
   const difRows=cnt&&e.rows?e.rows.map((r,i)=>({...r,i})).filter(r=>+r.fis!==+r.sys):[];
   sheet(`<div class="sheet-h"><div><div class="eyebrow">${e.kind==="inspeccion"&&!vis?"Inspección":(e.mtype||"Visita")+" "+STLBL[st].toLowerCase()} · ${fmtD(e.date)}${e.time?" · "+e.time:""}</div><h2>${esc(e.store)}${aisleTag(e)}</h2>${e.companion?`<div class="muted" style="font-size:13px">Acompañado por ${esc(e.companion.name)} · ${esc(e.companion.cargo)}</div>`:""}
@@ -912,7 +913,7 @@ function openEvent(id){
     <div><div class="eyebrow" style="margin-bottom:6px">Notas de seguimiento</div>
       ${(e.notes||[]).map(n=>`<div class="card" style="padding:10px 12px;margin-bottom:6px;font-size:14px">${esc(n.text)}<div class="muted" style="font-size:12px">${esc(userById(n.by).name)} · ${fmtD(n.at)}</div></div>`).join("")||'<div class="muted" style="font-size:14px">Sin notas.</div>'}
       <div class="row" style="margin-top:8px"><input id="ev-note" placeholder="Escribe una nota…" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><button class="btn sm" data-act="add-ev-note" data-id="${e.id}">Guardar nota</button></div></div>
-    ${tasks.length?`<div><div class="eyebrow" style="margin-bottom:4px">Tareas pendientes ${vis?"con este cliente":"en esta bodega"}</div>${tasks.map(t=>taskRow(t)).join("")}</div>`:""}
+    ${tasks.length?`<div><div class="eyebrow" style="margin-bottom:4px">Tareas pendientes ${vis?"con este cliente":cnt?"de este conteo":"en esta bodega"}</div>${tasks.map(t=>taskRow(t)).join("")}</div>`:""}
     ${(e.log||[]).length?`<div><div class="eyebrow" style="margin-bottom:4px">Historial de cambios</div>${e.log.map(l=>`<div class="muted" style="font-size:13px">${fmtD(l.at)} · ${esc(userById(l.by).name)} · ${esc(l.text)}</div>`).join("")}</div>`:""}
     <div class="row" style="justify-content:flex-end">
       ${st==="y"?`<button class="btn" data-act="resched" data-id="${e.id}">Reprogramar</button><button class="btn primary" data-act="run" data-id="${e.id}">Iniciar ${cnt?"conteo":vis?(e.mtype||"visita").toLowerCase():"auditoría"}</button>`:""}
@@ -1030,7 +1031,7 @@ function finishRun(){
   if(isCount(tpl)){
     e.rows=RUN.rows.filter(r=>r.sku||r.name);
     const dif=e.rows.filter(r=>r.sys!==""&&r.fis!==""&&+r.fis!==+r.sys&&!adjOk(r));
-    if(dif.length&&RUN.adjTask){TASKS.unshift(TK(`Ajustar ${dif.length} referencia(s) con diferencia en el conteo`,e.store,RUN.adjUser,addDays(TODAY_ISO,PARAMS.tasks.countDays),e.mods[0],"Conteo "+fmtD(e.date)));made++}
+    if(dif.length&&RUN.adjTask){TASKS.unshift(TK(`Ajustar ${dif.length} referencia(s) con diferencia en el conteo`,e.store,RUN.adjUser,addDays(TODAY_ISO,PARAMS.tasks.countDays),e.mods[0],"Conteo "+fmtD(e.date),{evId:e.id}));made++}
   }else if(isVisit(tpl)){
     if(RUN.comp.on&&(!RUN.comp.name.trim()||!RUN.comp.cargo.trim()))return toast("Escribe el nombre y el cargo de quien acompañó la visita");
     e.checks=RUN.checks;e.obs=RUN.obs;e.companion=RUN.comp.on?{name:RUN.comp.name.trim(),cargo:RUN.comp.cargo.trim()}:null;
@@ -1046,7 +1047,7 @@ function finishRun(){
     Object.entries(RUN.answers).forEach(([k,v])=>{if(v!=="no"||!RUN.tasks[k])return;const [aid,qid]=k.includes("|")?k.split("|"):[null,k];const q=qs.find(x=>x.id===qid);if(!q)return;
       TASKS.unshift(TK((aid?`${e.partNames[aid]}: `:"")+q.t+(RUN.notes[k]?" — "+RUN.notes[k]:""),e.store,RUN.tasks[k],addDays(TODAY_ISO,PARAMS.tasks.visitDays),e.mods[0],(e.kind==="inspeccion"?"Inspección ":"Auditoría ")+fmtD(e.date),{createdAt:TODAY_ISO,by:S.user.id}));made++});
   }
-  RUN.extra.filter(x=>x.title.trim()).forEach(x=>{TASKS.unshift(TK(x.title.trim(),e.store,x.assignee,x.due||TODAY_ISO,e.mods[0],(isCount(tpl)?"Conteo ":isVisit(tpl)?(e.mtype||"Visita")+" ":"Auditoría ")+fmtD(e.date),{time:x.time||"",createdAt:TODAY_ISO}));made++});
+  RUN.extra.filter(x=>x.title.trim()).forEach(x=>{TASKS.unshift(TK(x.title.trim(),e.store,x.assignee,x.due||TODAY_ISO,e.mods[0],(isCount(tpl)?"Conteo ":isVisit(tpl)?(e.mtype||"Visita")+" ":"Auditoría ")+fmtD(e.date),{time:x.time||"",createdAt:TODAY_ISO,...(isCount(tpl)?{evId:e.id}:{})}));made++});
   e.photos=RUN.photos;e.doneAt=e.doneAt||TODAY_ISO;
   if(wasDone)(e.log=e.log||[]).push({by:S.user.id,at:TODAY_ISO,text:isCount(tpl)?"Editó las cantidades del conteo":"Editó las respuestas de la auditoría"});
   if(RUN.gnote.trim()&&!isVisit(tpl))e.notes.push({by:S.user.id,at:TODAY_ISO,text:RUN.gnote.trim()});
@@ -3037,7 +3038,7 @@ async function pullOthers(){
 }
 function softRender(){if(document.querySelector(".sheet")||String(document.activeElement?.dataset?.act||"").startsWith("aj-")||S.view==="run"||document.getElementById("app").hidden)return;QUIET=true;try{renderApp()}finally{QUIET=false}}
 function refreshSync(){const box=document.getElementById("sync-box");if(box)box.outerHTML=syncBox()}
-const APP_VERSION="3.12";
+const APP_VERSION="3.13";
 function syncBox(){
   if(!ACCOUNT)return `<div id="sync-box" class="sync" style="padding:0 12px"><span>Sin conectar</span></div>`;
   return `<div id="sync-box" class="sync" style="padding:0 12px;display:grid;gap:6px">
