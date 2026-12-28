@@ -197,6 +197,8 @@ td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .shift.D{background:var(--surface-2);color:var(--muted);display:inline-block}
 .malla td{padding:6px 4px}
 .aj-box{position:sticky;left:12px;width:max-content;max-width:calc(100vw - 90px);flex-wrap:wrap}
+.sheet .aj-box{max-width:min(490px,calc(100vw - 90px))}
+@media(max-width:600px){.ev-dif,.ev-dif thead,.ev-dif tbody{display:block}.ev-dif tr{display:flex;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}.ev-dif tr[hidden]{display:none}.ev-dif th,.ev-dif td{flex:1 1 0;min-width:0;border:0;padding:6px 4px;letter-spacing:0}.ev-dif th:first-child{display:none}.ev-dif td:first-child{flex:0 0 100%}.ev-dif td label.row{white-space:normal!important}}
 .aj-box input,.aj-box select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
 .count-t input{padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);font-variant-numeric:tabular-nums}
 .crit{font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--r);border:1px solid var(--r);border-radius:4px;padding:0 4px;margin-left:6px}
@@ -786,7 +788,7 @@ function renderApp(){
   </header>
   <nav class="side">${nav.map(n=>`<button class="nav-btn ${S.view===n.v?"on":""}" data-act="go" data-v="${n.v}">${n.i}${n.l}${n.b?`<b class="nb" title="Esperan tu gestión">${n.b}</b>`:""}</button>`).join("")}
     <div class="eyebrow">Sincronización</div>
-    ${syncBox()}
+    ${syncBox()}<div class="muted" style="padding:6px 12px 0;font-size:11px">Versión ${APP_VERSION}</div>
   </nav>
   <main id="main"></main>
   <nav class="tabs-bottom">${nav.map(n=>`<button class="${S.view===n.v?"on":""}" data-act="go" data-v="${n.v}">${n.i}${n.l}${n.b?`<b class="nb">${n.b}</b>`:""}</button>`).join("")}</nav>
@@ -889,17 +891,17 @@ function visitCard(e){const st=status(e),sc=evScore(e);const bar={y:"var(--y-bar
 
 /* ---------- Event detail ---------- */
 function openEvent(id){
-  const e=EVENTS.find(x=>x.id===id);const st=status(e);const tpl=tplById(e.tpl);const cnt=isCount(tpl),vis=isVisit(tpl);
+  const e=EVENTS.find(x=>x.id===id);const st=status(e);const tpl=tplById(e.tpl);const cnt=isCount(tpl),vis=isVisit(tpl);S.evId=id;const edA=cnt&&!!e.doneAt&&canAdj(e);
   const sc=e.doneAt&&!vis?(cnt?countScore(tpl,e.rows):score(tpl,e.answers)):null;
   const tasks=TASKS.filter(t=>t.store===e.store&&!t.done);
   const photos=Object.values(e.photos||{}).flat();
-  const difRows=cnt&&e.rows?e.rows.filter(r=>+r.fis!==+r.sys):[];
+  const difRows=cnt&&e.rows?e.rows.map((r,i)=>({...r,i})).filter(r=>+r.fis!==+r.sys):[];
   sheet(`<div class="sheet-h"><div><div class="eyebrow">${e.kind==="inspeccion"&&!vis?"Inspección":(e.mtype||"Visita")+" "+STLBL[st].toLowerCase()} · ${fmtD(e.date)}${e.time?" · "+e.time:""}</div><h2>${esc(e.store)}${aisleTag(e)}</h2>${e.companion?`<div class="muted" style="font-size:13px">Acompañado por ${esc(e.companion.name)} · ${esc(e.companion.cargo)}</div>`:""}
       <div class="muted" style="font-size:13px">${esc(tpl.name)} · ${esc(userById(e.assignee).name)}</div>${e.products&&!e.doneAt?`<div class="muted" style="font-size:13px">Productos específicos: ${esc(e.products.map(p=>p.name||p.sku).join(", "))}</div>`:""}</div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
     ${sc?`<div class="row" style="justify-content:space-between"><div><div class="eyebrow">${cnt?"Exactitud del conteo":"Calificación"}</div><div class="big-score num">${pct(sc.total)}</div></div>
       <div class="sync"><span><span class="dot" style="background:#0A64C9"></span>En Outlook</span><span><span class="dot" style="background:#1D7044"></span>Guardada en Excel</span></div></div>
       ${cnt?`<div class="muted" style="font-size:13px">${sc.n} referencias contadas · ${sc.exact} sin diferencia · ${sc.dif.toLocaleString("es-CO")} unidades de diferencia</div>
-        ${difRows.length?`<div class="scroll-x"><table><thead><tr><th>Referencia</th><th>Sistema</th><th>Físico</th><th>Diferencia</th><th>Ajuste</th></tr></thead><tbody>${difRows.map(r=>`<tr><td>${esc(r.sku)} · ${esc(r.name)}</td><td class="num">${r.sys}</td><td class="num">${r.fis}</td><td class="num"><span class="pill ${r.fis-r.sys<0?"r":"y"}">${r.fis-r.sys>0?"+":""}${r.fis-r.sys}</span></td><td>${r.adj?`${esc(adjText(r))}<br>${adjPill(r)}`:"—"}</td></tr>`).join("")}</tbody></table></div>`:""}`
+        ${difRows.length?`<div class="muted" id="aj-kpi-ev" style="font-size:13px">${adjKpi(e)}</div><div class="scroll-x"><table class="ev-dif"><thead><tr><th>Referencia</th><th>Sistema</th><th>Físico</th><th>Diferencia</th><th>Ajuste</th></tr></thead><tbody>${difRows.map(r=>`<tr><td>${esc(r.sku)} · ${esc(r.name)}</td><td class="num">${r.sys}</td><td class="num">${r.fis}</td><td class="num"><span class="pill ${r.fis-r.sys<0?"r":"y"}">${r.fis-r.sys>0?"+":""}${r.fis-r.sys}</span></td><td>${edA?adjCheck(r,r.i,"ev"):r.adj?`${esc(adjText(r))}<br>${adjPill(r)}`:"—"}</td></tr>${edA?adjSub(r,r.i,"ev",5):""}`).join("")}</tbody></table></div>`:""}`
       :`<div>${sc.secs.map(s=>`<div class="hbar"><span>${esc(s.name)}</span><span class="track"><span class="fill" style="display:block;width:${(s.score||0)*100}%"></span></span><span class="val">${pct(s.score)}</span></div>`).join("")}</div>`}`
      :vis&&e.doneAt?`<div><div class="eyebrow" style="margin-bottom:6px">Checklist · ${visitDone(e)} revisados</div>${tpl.items.map(it=>`<div class="task" style="grid-template-columns:auto 1fr"><span class="pill ${e.checks?.[it.id]?"g":"n"}">${e.checks?.[it.id]?"✓":"—"}</span><div><div>${esc(it.t)}</div>${e.obs?.[it.id]?`<div class="muted" style="font-size:13px">${esc(e.obs[it.id])}</div>`:""}</div></div>`).join("")}</div>`
      :`<div class="lock">${st==="r"?`Esta visita estaba programada y no se realizó.${e.resched?" Ya fue reprogramada.":""}`:"Calificación: <strong>Pendiente</strong>"}</div>`}
@@ -2326,7 +2328,8 @@ const mxByName=t=>{const l=PRODS.filter(p=>p.name===t);return l.length===1?l[0]:
 const normUnit=u=>{const t=String(u||"").toUpperCase().replace(/[^A-ZÑ]/g,"");return!t||/^(U|UN|UNN|UIN|UJN|UNH|UNI|UNID|UNIDAD)$/.test(t)?"UN":/^(UD|UDS|UND|UNDS)$/.test(t)?"UND":t};
 /* supplier of a product, looked up by code in the master: counts keep their data untouched */
 const NO_SUP="Sin proveedor";
-function supOf(){const m=new Map(PRODS.map(p=>[normS(p.code),String(p.sup||"").trim()||NO_SUP]));return r=>m.get(normS(r.sku))||NO_SUP}
+// by code; a code that is not in the master (such as the sample REF-1001) is looked up by its product name when only one product has it
+function supOf(){const m=new Map(),nm=new Map();PRODS.forEach(p=>{const s=String(p.sup||"").trim()||NO_SUP,k=normS(p.name);if(p.code)m.set(normS(p.code),s);if(k)nm.set(k,nm.has(k)?NO_SUP:s)});return r=>m.get(normS(r.sku))||nm.get(normS(r.name))||NO_SUP}
 const rowOk=r=>r.sys!==""&&r.fis!==""&&r.sys!=null&&r.fis!=null;
 const same=(a,b)=>Math.abs(a-b)<1e-6,qtyTxt=n=>(+n.toFixed(3)).toLocaleString("es-CO");
 const adjOk=r=>!!r.adj&&r.adj.qty!==""&&rowOk(r)&&same(+r.sys+ +r.adj.qty,+r.fis);
@@ -2335,7 +2338,9 @@ function provAgg(list){const sup=supOf(),m={};list.forEach(e=>(e.rows||[]).filte
 function provCard(list){const l=provAgg(list);return `<div class="card c12 scroll-x"><h2>Conteos por proveedor</h2>${l.length?`<table><thead><tr><th>Proveedor</th><th>Ref. contadas</th><th>Con diferencia</th><th>Ajustadas</th><th>Faltan</th><th>Sobran</th><th>Exactitud</th></tr></thead><tbody>${l.map(o=>`<tr><td><strong>${esc(o.k)}</strong></td><td class="num">${o.n}</td><td class="num">${o.nd||"—"}</td><td class="num">${o.nd?`<span class="pill ${o.aj===o.nd?"g":"y"}">${o.aj} de ${o.nd}</span>`:"—"}</td><td class="num">${o.falt?qtyTxt(o.falt):"—"}</td><td class="num">${o.sobr?qtyTxt(o.sobr):"—"}</td><td class="num"><strong>${pct(o.sys?Math.max(0,1-(o.falt+o.sobr)/o.sys):o.falt+o.sobr?0:1)}</strong></td></tr>`).join("")}</tbody></table>`:'<div class="empty">Sin conteos en el periodo.</div>'}</div>`}
 /* adjustment of a counted product: optional, it never changes Sistema, Físico nor the difference */
 const canAdj=e=>isTop(S.user)||isAdminOf(S.user,"log")||e.assignee===S.user.id;
-const adjRow=(ctx,i)=>ctx==="run"?RUN?.rows[i]:EVENTS.find(x=>x.id===S.repId)?.rows[i];
+// where it is being filled in: "run" the count in progress, "rep" its report, "ev" the window that opens from the calendar
+const adjEv=ctx=>ctx==="run"?null:EVENTS.find(x=>x.id===(ctx==="ev"?S.evId:S.repId));
+const adjRow=(ctx,i)=>ctx==="run"?RUN?.rows[i]:adjEv(ctx)?.rows[i];
 function adjPill(r){if(!r.adj)return"";if(!rowOk(r))return'<span class="pill n">Falta contar</span>';if(r.adj.qty==="")return'<span class="pill y">Falta la cantidad</span>';return adjOk(r)?'<span class="pill g">✓ Sistema igual al físico</span>':`<span class="pill r">No cuadra: quedaría en ${qtyTxt(+r.sys+ +r.adj.qty)}</span>`}
 const adjText=r=>r.adj?`${r.adj.qty===""?"Sin cantidad":(+r.adj.qty>0?"+":"")+qtyTxt(+r.adj.qty)}${r.adj.doc?" · doc. "+r.adj.doc:""} · ${userById(r.adj.by).name}`:"";
 const adjCheck=(r,i,ctx)=>`<label class="row" style="gap:6px;flex-wrap:nowrap;white-space:nowrap;cursor:pointer;font-size:13px"><input type="checkbox" data-act="aj-on" data-ctx="${ctx}" data-i="${i}" ${r.adj?"checked":""} style="width:17px;height:17px;flex:none"> Hacer ajuste</label>`;
@@ -2346,12 +2351,12 @@ function adjSub(r,i,ctx,cols){const a=r.adj||{qty:"",doc:"",by:S.user.id},us=act
    <div class="field"><label>Quién lo hizo</label><select data-act="aj-f" data-f="by" ${d} aria-label="Quién hizo el ajuste">${us.map(u=>`<option value="${u.id}" ${u.id===a.by?"selected":""}>${esc(u.name)}</option>`).join("")}</select></div>
    <span id="ajp-${ctx}-${i}" style="padding-bottom:8px">${adjPill(r)}</span></div></td></tr>`}
 document.addEventListener("change",ev=>{const el=ev.target,a=el.dataset?.act;if(a!=="aj-on"&&a!=="aj-f")return;const {ctx,i,f}=el.dataset,r=adjRow(ctx,+i);if(!r)return;
-  const e=ctx==="rep"?EVENTS.find(x=>x.id===S.repId):null;if(e&&!canAdj(e))return;const log=t=>{if(e)(e.log=e.log||[]).push({by:S.user.id,at:TODAY_ISO,text:t})},nm=r.name||r.sku,tr=document.getElementById(`aj-${ctx}-${i}`);
+  const e=adjEv(ctx);if(e&&!canAdj(e))return;const log=t=>{if(e)(e.log=e.log||[]).push({by:S.user.id,at:TODAY_ISO,text:t})},nm=r.name||r.sku,tr=document.getElementById(`aj-${ctx}-${i}`);
   if(a==="aj-on"){if(el.checked)r.adj={qty:"",doc:"",by:S.user.id,at:TODAY_ISO,reg:S.user.id};
     else{if((r.adj?.qty!==""||r.adj?.doc)&&!confirm(`¿Quitar el ajuste de ${nm}?`)){el.checked=true;return}log(`Quitó el ajuste de ${nm} (${adjText(r)})`);delete r.adj;tr.querySelectorAll("input").forEach(x=>x.value="");tr.querySelector("select").value=S.user.id}
     tr.hidden=!r.adj;if(r.adj)tr.querySelector("input").focus()}
   else if(r.adj){r.adj[f]=f==="qty"?(el.value===""?"":+el.value):el.value.trim();r.adj.at=TODAY_ISO;r.adj.reg=S.user.id;log(`Ajuste de ${nm}: ${adjText(r)}`)}
-  document.getElementById(`ajp-${ctx}-${i}`).innerHTML=adjPill(r);if(e){const k=document.getElementById("aj-kpi");if(k)k.innerHTML=adjKpi(e);scheduleSave()}});
+  document.getElementById(`ajp-${ctx}-${i}`).innerHTML=adjPill(r);if(e){const k=document.getElementById(ctx==="ev"?"aj-kpi-ev":"aj-kpi");if(k)k.innerHTML=adjKpi(e);if(ctx==="ev"&&["conteos","countday","dash"].includes(S.view))renderView();scheduleSave()}});
 function adjKpi(e){const d=(e.rows||[]).filter(r=>rowOk(r)&&!same(+r.sys,+r.fis)),n=d.filter(adjOk).length;return d.length?`${n} de ${d.length} diferencia(s) ajustadas: el sistema quedó igual al físico.`:"Sin diferencias por ajustar."}
 document.addEventListener("change",ev=>{if(ev.target.dataset?.act==="cm-sup"){S.cp=ev.target.value;renderView()}});
 const mxFind=t=>{t=String(t||"").trim().toLowerCase();if(!t)return null;return PRODS.find(p=>(p.code+" · "+p.name).toLowerCase()===t)||PRODS.find(p=>p.code.toLowerCase()===t)||(l=>l.length===1?l[0]:null)(PRODS.filter(p=>p.name.toLowerCase()===t))};
@@ -2796,7 +2801,7 @@ document.addEventListener("input",ev=>{
   if(el.dataset.act==="xtask")RUN.extra[+el.dataset.i][el.dataset.f]=el.value;
   if(el.dataset.act==="crow"){const i=+el.dataset.i,r=RUN.rows[i];const f=el.dataset.f;r[f]=(f==="sys"||f==="fis")?(el.value===""?"":+el.value):el.value;if(f==="sys"||f==="fis")refreshCount(i);
     if(f==="sku"){const m=PRODS.find(p=>p.code===el.value.trim());if(m&&!r.name){r.name=m.name;document.getElementById("cn-"+i).value=m.name}}
-    if(f==="name"){const m=mxByName(el.value.trim());if(m&&!r.sku){r.sku=m.code;document.getElementById("cs-"+i).value=m.code}}}
+    if(f==="name"){const m=mxByName(el.value.trim());if(m&&(!r.sku||/^REF-\d{4}$/.test(r.sku))){r.sku=m.code;document.getElementById("cs-"+i).value=m.code}}}
 });
 /* drag and drop: deals between pipeline stages, visits/audits between calendar days.
    Mouse drags at once; touch after a short press so normal scrolling still works */
@@ -3002,6 +3007,7 @@ async function pullOthers(){
 }
 function softRender(){if(document.querySelector(".sheet")||String(document.activeElement?.dataset?.act||"").startsWith("aj-")||S.view==="run"||document.getElementById("app").hidden)return;QUIET=true;try{renderApp()}finally{QUIET=false}}
 function refreshSync(){const box=document.getElementById("sync-box");if(box)box.outerHTML=syncBox()}
+const APP_VERSION="3.11";
 function syncBox(){
   if(!ACCOUNT)return `<div id="sync-box" class="sync" style="padding:0 12px"><span>Sin conectar</span></div>`;
   return `<div id="sync-box" class="sync" style="padding:0 12px;display:grid;gap:6px">
