@@ -642,6 +642,8 @@ const isGer=()=>S.user.role==="gerencia";
 const coInit=()=>/\bFC\b/.test(S.company.name)?"FC":initials(S.company.name);
 const tplById=id=>TEMPLATES.find(t=>t.id===id);
 const userById=id=>TEAM.find(u=>u.id===id)||NOMINA.find(p=>p.id===id)||{name:"—"};
+// Administrativo only works with its own audits (cash count, documents): warehouse audits and counts stay in Logística
+const admTpl=t=>S.mod!=="adm"||t?.mod==="adm";
 const inMod=mods=>S.mod==="ger"||mods.includes(S.mod);
 /* warehouse permissions: a user only sees the warehouses granted to them */
 const myStores=()=>S.user.stores||[];
@@ -738,7 +740,7 @@ function navItems(){
   // Compras and Producción work with their own boards; every module sees Compras, with a count of what waits for this person
   if(S.mod==="cmp"){it.push({v:"purch",l:"Compras",i:I.cart,b:purchBadge()},{v:"transp",l:"Transporte nacional",i:I.truck,b:transpActs()},{v:"pnotes",l:"Notas",i:I.board});if(isAdmin())it.push({v:"nov",l:"Novedades",i:I.nov});if(canSup())it.push({v:"suppliers",l:"Negociaciones proveedores",i:I.list});return tail()}
   if(S.mod==="prd"){it.push({v:"prod",l:"Producción",i:I.factory,b:prodBadge()},{v:"purch",l:"Compras",i:I.cart,b:purchBadge()},{v:"pnotes",l:"Notas",i:I.board});if(isAdmin())it.push({v:"nov",l:"Novedades",i:I.nov});return tail()}
-  it.push({v:"purch",l:"Compras",i:I.cart,b:purchBadge()});
+  if(S.mod!=="adm")it.push({v:"purch",l:"Compras",i:I.cart,b:purchBadge()});
   if(["com","log","ger"].includes(S.mod)||(canTAuth()&&!S.user.mods.some(m=>[...T_MODS,"ger"].includes(m))))it.push({v:"transp",l:"Transporte nacional",i:I.truck,b:transpActs()});
   if(S.mod==="ger")it.push({v:"prod",l:"Producción",i:I.factory,b:prodBadge()});
   if(S.mod==="com"||S.mod==="ger"||S.user.crm)it.push({v:"crm",l:"CRM",i:I.crm});
@@ -747,7 +749,7 @@ function navItems(){
   // Administrativo and Gerencia see every module's payroll news inside Nómina; the other modules, only their own
   if(!["adm","ger"].includes(S.mod)&&isAdmin())it.push({v:"nov",l:"Novedades",i:I.nov});
   if(S.mod!=="com"&&isAdmin())it.push({v:"nomina",l:"Nómina",i:I.staff,...(["adm","ger"].includes(S.mod)?{b:novPend()}:{})});
-  it.push({v:"tpl",l:S.mod==="com"?"Checklists":"Auditorías",i:I.tpl});
+  it.push({v:"tpl",l:S.mod==="com"?"Checklists":S.mod==="adm"?"Auditorías administrativas":"Auditorías",i:I.tpl});
   if(isGer())it.push({v:"team",l:"Usuarios",i:I.team});else if(isAdmin())it.push({v:"equipo",l:"Mi equipo",i:I.team});
   if(isAdmin())it.push({v:"param",l:"Parametrización",i:I.gear});
   return it;
@@ -805,7 +807,7 @@ function renderView(){
 /* ---------- Calendar ---------- */
 /* scope: Usuario sees only his own work; Administrador and above see the whole module */
 const ownTask=t=>isAdmin()||asg(t).includes(S.user.id);
-function visibleEvents(){return EVENTS.filter(e=>inMod(e.mods)&&storeOk(e.store)&&(isAdmin()||e.assignee===S.user.id))}
+function visibleEvents(){return EVENTS.filter(e=>inMod(e.mods)&&admTpl(tplById(e.tpl))&&storeOk(e.store)&&(isAdmin()||e.assignee===S.user.id))}
 const byTime=(a,b)=>(a.time||"99")<(b.time||"99")?-1:1;
 // visits and audits not yet done can be dragged to another day (data-drag); done ones stay put
 function chipHtml(e){const st=status(e),sc=evScore(e);
@@ -843,7 +845,7 @@ function viewCal(){
     body=`<div class="dayview">${noTime?`<div class="slot"><span class="hh">Sin hora</span><div class="slot-c">${noTime}</div></div>`:""}
       ${hours.map(h=>`<div class="slot" data-drop-d="${S.sel}" data-drop-h="${h}:00"><span class="hh">${h}:00</span><div class="slot-c">${at(h)}</div></div>`).join("")}</div>`;
   }
-  return `<div class="page-head"><div><div class="eyebrow">${MODULES.find(x=>x.id===S.mod).name}</div><h1>${S.mod==="cmp"?"Calendario de compras":S.mod==="prd"?"Calendario de producción":S.mod==="com"?"Visitas y reuniones":"Calendario de visitas"}</h1></div>
+  return `<div class="page-head"><div><div class="eyebrow">${MODULES.find(x=>x.id===S.mod).name}</div><h1>${S.mod==="cmp"?"Calendario de compras":S.mod==="prd"?"Calendario de producción":S.mod==="com"?"Visitas y reuniones":S.mod==="adm"?"Calendario administrativo":"Calendario de visitas"}</h1></div>
     <div class="legend">${[["y","Programada"],["b","Completada"],["r","No realizada"]].map(([k,l])=>`<button class="lg-btn" data-act="cal-status" data-k="${k}" title="Ver la lista"><span class="dot" style="background:var(--${k}-bar)"></span>${l} · ${cnt(k)}</button>`).join("")}${S.mod==="com"?"":`<span><span class="ins" style="font-size:9px;font-weight:800;padding:0 4px;border-radius:3px;background:var(--b-bar);color:#fff">INSP</span>Inspección (sin programar)</span>`}</div></div>
   <div class="cal-wrap">
     <div class="cal">
@@ -855,7 +857,7 @@ function viewCal(){
     <div class="agenda">
       <div class="row" style="justify-content:space-between"><div><div class="eyebrow">Día seleccionado</div><h2 style="font-size:17px">${fmtD(S.sel)}</h2></div>
         ${S.mod==="cmp"?`<button class="btn primary sm" data-act="new" data-k="purch">Nueva solicitud</button>`:S.mod==="prd"?`<button class="btn primary sm" data-act="new" data-k="porder">Nueva orden</button>`:S.mod==="com"?`<button class="btn primary sm" data-act="new" data-k="meet-now">Registrar visita aquí</button>`:`<button class="btn primary sm" data-act="quick-audit" data-d="${S.sel}">Auditar aquí</button>`}</div>
-      <div class="eyebrow">${S.mod==="cmp"?"Solicitudes de compra del día":S.mod==="prd"?"Producción del día":S.mod==="com"?"Visitas y reuniones":"Auditorías y conteos"}</div>
+      <div class="eyebrow">${S.mod==="cmp"?"Solicitudes de compra del día":S.mod==="prd"?"Producción del día":S.mod==="com"?"Visitas y reuniones":S.mod==="adm"?"Auditorías administrativas":"Auditorías y conteos"}</div>
       ${S.mod==="cmp"?pDay(S.sel):S.mod==="prd"?prDay(S.sel):dayList.length?dayList.map(visitCard).join(""):`<div class="card empty">${S.mod==="com"?"Sin visitas ni reuniones este día.":"Sin visitas este día.<br>Usa “Auditar aquí” para hacer una inspección o el botón + para programar."}</div>`}
       ${dayTasks()}
       <p class="example-note">Cada visita programada se crea también en tu calendario de Outlook.</p>
@@ -1247,7 +1249,34 @@ function viewDashCom(){
   </div>
   <p class="example-note">Clientes y valores de ejemplo (COP).</p>`;
 }
+function viewDashAdm(){
+  const {from,to,store}=S.dash,inR=d=>d>=from&&d<=to,st=s=>store==="all"||s===store;
+  const ev=visibleEvents().filter(e=>inR(e.date)&&st(e.store)),done=ev.filter(e=>e.doneAt),v=done.map(evScore).filter(x=>x!=null),avg=v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
+  const open=TASKS.filter(t=>inMod([t.mod])&&ownTask(t)&&!t.done),late=open.filter(t=>t.due<TODAY_ISO);
+  const nov=INCIDENTS.filter(n=>inMod([n.mod])&&(isAdmin()||n.by===S.user.id)&&inR(n.date)),novBy={};nov.forEach(n=>novBy[n.type]=(novBy[n.type]||0)+1);
+  const notes=NOTES.filter(n=>inMod([n.mod])&&(isAdmin()||n.by===S.user.id)&&inR(n.date));
+  return `<div class="page-head"><div><div class="eyebrow">Informe gerencial · auditorías administrativas, tareas, notas y novedades</div><h1>Dashboard de Administrativo</h1></div>
+    <div class="row">
+      <div class="seg">${[["m","Este mes"],["3","3 meses"],["6","6 meses"],["y","Año"]].map(([k,l])=>`<button data-act="preset" data-k="${k}">${l}</button>`).join("")}</div>
+      <input type="date" id="d-from" value="${from}" data-act="dfrom" class="btn sm"> <input type="date" id="d-to" value="${to}" data-act="dto" class="btn sm">
+      <select id="d-store" data-act="dstore" class="btn sm"><option value="all">Todas las bodegas</option>${myStores().map(s=>`<option ${store===s?"selected":""}>${s}</option>`).join("")}</select>
+    </div></div>
+  <div class="kpis">
+    ${kpi("Auditorías",`${done.length} de ${ev.length}`,"Administrativas realizadas")}
+    ${kpi("Calificación promedio",pct(avg),"Arqueos y documentos")}
+    ${kpi("Tareas abiertas",open.length,`${late.length} vencidas`,late.length?"y":"")}
+    ${isAdmin()?kpi("Permisos por aprobar",PERMISOS.filter(p=>p.status==="Pendiente").length,"Solicitudes del personal")+kpi("Personas en nómina",NOMINA.length,"Personal registrado"):""}
+    ${kpi("Novedades",nov.length,"Reportadas en el rango")}
+  </div>
+  <div class="dash-grid">
+    <div class="card c7"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Tareas pendientes</h2><button class="btn sm" data-act="go" data-v="tasks">Ver todas</button></div>
+      ${open.slice(0,6).map(t=>taskRow(t)).join("")||'<div class="empty">Todo al día.</div>'}</div>
+    <div class="card c5"><h2>Novedades de personal</h2>${Object.keys(novBy).length?Object.entries(novBy).map(([k,n])=>`<div class="hbar" style="grid-template-columns:1fr 90px 30px"><span>${esc(k)}</span><span class="track"><span class="fill" style="display:block;width:${n/Math.max(...Object.values(novBy))*100}%"></span></span><span class="val">${n}</span></div>`).join(""):'<div class="empty">Sin novedades.</div>'}</div>
+    <div class="card c12"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Notas de seguimiento</h2><span class="muted" style="font-size:13px">${notes.length} en el rango</span></div>
+      ${notes.slice(0,6).map(n=>`<div class="task" style="grid-template-columns:1fr auto"><div><div>${esc(n.text)}</div><div class="muted" style="font-size:12px">${esc(n.store)} · ${fmtD(n.date)}</div></div><span class="av">${initials(userById(n.by).name)}</span></div>`).join("")||'<div class="empty">Sin notas en el rango.</div>'}</div>
+  </div>`}
 function viewDashOps(){
+  if(S.mod==="adm")return viewDashAdm();
   const D=dashData(),C=countData();
   const schedDone=D.sched.filter(e=>status(e)==="b").length;const compliance=D.sched.length?schedDone/D.sched.length:null;
   const tk=TASKS.filter(t=>inMod([t.mod])&&ownTask(t));const open=tk.filter(t=>!t.done),overdue=open.filter(t=>t.due<TODAY_ISO);
@@ -1255,7 +1284,7 @@ function viewDashOps(){
   const nov=INCIDENTS.filter(n=>inMod([n.mod])&&(isAdmin()||n.by===S.user.id)&&n.date>=S.dash.from&&n.date<=S.dash.to);
   const novBy={};nov.forEach(n=>novBy[n.type]=(novBy[n.type]||0)+1);
   const notes=NOTES.filter(n=>inMod([n.mod])&&(isAdmin()||n.by===S.user.id)&&n.date>=S.dash.from&&n.date<=S.dash.to);
-  return `<div class="page-head"><div><div class="eyebrow">Informe gerencial · auditorías, conteos, tareas, notas y novedades</div><h1>Dashboard de ${S.mod==="adm"?"Administrativo":"Logística"}</h1></div>
+  return `<div class="page-head"><div><div class="eyebrow">Informe gerencial · auditorías, conteos, tareas, notas y novedades</div><h1>Dashboard de Logística</h1></div>
     <div class="row">
       <div class="seg">${[["m","Este mes"],["3","3 meses"],["6","6 meses"],["y","Año"]].map(([k,l])=>`<button data-act="preset" data-k="${k}">${l}</button>`).join("")}</div>
       <input type="date" id="d-from" value="${S.dash.from}" data-act="dfrom" class="btn sm"> <input type="date" id="d-to" value="${S.dash.to}" data-act="dto" class="btn sm">
@@ -1458,9 +1487,9 @@ function saveTask(f){const t=TASKS.find(x=>x.id===f.dataset.id),g=id=>document.g
   closeSheet();renderApp();toast(ch.length?"Tarea actualizada":"Sin cambios")}
 /* ---------- Templates (audit builder) ---------- */
 function viewTpl(){
-  const list=TEMPLATES.filter(t=>S.mod==="com"?t.shared.includes("com"):inMod(t.shared));const t=list.find(x=>x.id===S.tplEdit)||list[0];if(t)S.tplEdit=t.id;if(!t)return'<div class="card empty">Sin auditorías en este módulo.</div>';
+  const list=TEMPLATES.filter(t=>S.mod==="com"?t.shared.includes("com"):inMod(t.shared)&&admTpl(t));const t=list.find(x=>x.id===S.tplEdit)||list[0];if(t)S.tplEdit=t.id;if(!t)return'<div class="card empty">Sin auditorías en este módulo.</div>';
   const sum=t.sections.reduce((a,s)=>a+Number(s.weight||0),0);const ed=isAdmin();
-  return `<div class="page-head"><div><div class="eyebrow">Plantillas</div><h1>${S.mod==="com"?"Checklists de visita":"Mis auditorías"}</h1></div>${!ed?"":S.mod==="com"?'<button class="btn primary" data-act="new-visit">Nuevo checklist</button>':`<div class="row"><button class="btn" data-act="new-count">Nuevo conteo cíclico</button>${S.mod==="ger"?'<button class="btn" data-act="new-visit">Nuevo checklist de visita</button>':""}<button class="btn primary" data-act="new-tpl">Nueva auditoría</button></div>`}</div>
+  return `<div class="page-head"><div><div class="eyebrow">Plantillas</div><h1>${S.mod==="com"?"Checklists de visita":"Mis auditorías"}</h1></div>${!ed?"":S.mod==="com"?'<button class="btn primary" data-act="new-visit">Nuevo checklist</button>':`<div class="row">${S.mod==="adm"?"":'<button class="btn" data-act="new-count">Nuevo conteo cíclico</button>'}${S.mod==="ger"?'<button class="btn" data-act="new-visit">Nuevo checklist de visita</button>':""}<button class="btn primary" data-act="new-tpl">Nueva auditoría</button></div>`}</div>
   <div class="row">${list.map(x=>`<button class="btn ${x.id===t.id?"dark":""}" data-act="pick-tpl" data-id="${x.id}">${esc(x.name)}${isCount(x)?' <span class="pill o">Conteo</span>':isVisit(x)?' <span class="pill b">Visita</span>':""}</button>`).join("")}</div>
   ${ed?"":'<div class="lock">🔒 Solo los administradores pueden crear o editar auditorías. Tú puedes aplicarlas.</div>'}
   <div class="card" style="display:grid;gap:14px">
@@ -2450,15 +2479,16 @@ function fabMenu(){
     "meet-now":["▶","Registrar visita o reunión ahora"],meet:["+","Programar visita o reunión"],
     task:["✓","Tarea"],note:["✎","Nota"],nov:["!","Novedades"],deal:["$","Negocio / actividad CRM"],purch:["C","Solicitud de compra"]};
   A.porder=["P","Orden de producción"];A.treq=["T","Solicitud de transporte nacional"];
-  const BY={log:["audit-now","count","sched","purch","treq","task","note","nov"],adm:["audit-now","sched","purch","task","note","nov"],
+  const BY={log:["audit-now","count","sched","purch","treq","task","note","nov"],adm:["audit-now","sched","task","note","nov"],
     com:["meet-now","meet","deal","purch","treq","task","note","nov"],cmp:["purch","treq","task","note","nov"],prd:["porder","purch","task","note","nov"],ger:["audit-now","count","sched","meet-now","meet","deal","purch","treq","porder","task","note","nov"]};
+  if(S.mod==="adm"){A["audit-now"][1]="Auditoría administrativa ahora";A.sched[1]="Programar auditoría administrativa"}
   const items=BY[S.mod].filter(k=>k!=="nov"||isAdmin()).map(k=>[k,...A[k]]);
   document.getElementById("overlay").innerHTML=`<div class="scrim" data-act="scrim" style="background:rgba(6,12,18,.25);place-items:end"></div><div class="fab-menu">${items.map(([k,i,l])=>`<button class="fab-item" data-act="new" data-k="${k}"><i>${i}</i>${l}</button>`).join("")}</div>`;
   document.querySelector(".fab").classList.add("open");
 }
 function form(k,preset={}){
   document.querySelector(".fab")?.classList.remove("open");
-  const tpls=TEMPLATES.filter(t=>inMod(t.shared)&&!isVisit(t)),vtpls=TEMPLATES.filter(t=>inMod(t.shared)&&isVisit(t));
+  const tpls=TEMPLATES.filter(t=>inMod(t.shared)&&admTpl(t)&&!isVisit(t)),vtpls=TEMPLATES.filter(t=>inMod(t.shared)&&isVisit(t));
   const P=places(),pl=S.mod==="com"?"Cliente":"Bodega";FORM_PRODS=[];
   const meetFields=(now)=>`<div class="grid2"><div class="field"><label for="f-store">Cliente *</label><input id="f-store" list="cl-list" value="${esc(preset.store||"")}" placeholder="Escribe para buscar o crear uno nuevo" data-act="meet-client" autocomplete="off"><datalist id="cl-list">${CLIENTS().map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div>
      <div class="field"><label for="f-type">Tipo</label><select id="f-type">${opts(["Visita","Reunión","Videollamada"])}</select></div>
@@ -3007,7 +3037,7 @@ async function pullOthers(){
 }
 function softRender(){if(document.querySelector(".sheet")||String(document.activeElement?.dataset?.act||"").startsWith("aj-")||S.view==="run"||document.getElementById("app").hidden)return;QUIET=true;try{renderApp()}finally{QUIET=false}}
 function refreshSync(){const box=document.getElementById("sync-box");if(box)box.outerHTML=syncBox()}
-const APP_VERSION="3.11";
+const APP_VERSION="3.12";
 function syncBox(){
   if(!ACCOUNT)return `<div id="sync-box" class="sync" style="padding:0 12px"><span>Sin conectar</span></div>`;
   return `<div id="sync-box" class="sync" style="padding:0 12px;display:grid;gap:6px">
