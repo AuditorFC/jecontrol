@@ -670,8 +670,12 @@ function nextDue(t,from){
   if(r==="custom")return t.unit==="day"?addDays(n,t.every):t.unit==="week"?addDays(n,7*t.every):addMonths(n,t.every);
   return null;
 }
+/* next repetition that was not deleted (t.skip), or null when the series ends before it (t.until) */
+function nextOpen(t,from){let d=nextDue(t,from),i=0;while(d&&(t.skip||[]).includes(d)&&i++<400)d=nextDue(t,d);return!d||(t.until&&d>t.until)?null:d}
+/* the series stops: what was already done stays as a completed task; with nothing done, the task is removed */
+function endSeries(t){const h=(t.history||[]).pop();if(!h){TASKS.splice(TASKS.indexOf(t),1);return}Object.assign(t,{repeat:"never",done:true,due:h.due,doneAt:h.at})}
 /* does an open repeating task fall on this date (for the calendar panel) */
-function occursOn(t,date){if(t.done||!t.repeat||t.repeat==="never"||date<t.due)return date===t.due;let d=t.due,i=0;while(d<date&&i<400){d=nextDue(t,d);i++}return d===date}
+function occursOn(t,date){if(t.done||!t.repeat||t.repeat==="never"||date<t.due)return date===t.due;if((t.until&&date>t.until)||(t.skip||[]).includes(date))return false;let d=t.due,i=0;while(d<date&&i<400){d=nextDue(t,d);i++}return d===date}
 
 /* ---------- Scoring ----------
    section score = Σ weight(Sí) / Σ weight(Sí + No)   (N/A excluded)
@@ -814,7 +818,7 @@ function chipHtml(e){const st=status(e),sc=evScore(e);
   return `<span class="chip ${st} ${e.kind==="inspeccion"?"insp":""}" ${e.doneAt?"":`data-drag="ev"`} data-act="open-ev" data-id="${e.id}" role="button" tabindex="0" title="${esc(e.time||"")} ${esc(e.store)} · ${STLBL[st]}">
     <span class="t">${e.time?`<span class="hr">${e.time}</span> `:""}${esc(e.store)}${aisleTag(e)}</span><span class="s">${isCount(tplById(e.tpl))?'<span class="ins cont">CONT</span>':(e.kind==="inspeccion"?'<span class="ins">INSP</span>':"")}${sc!=null?pct(sc):(st==="r"?"No realizada":st==="b"?"Realizada":"Pendiente")}</span></span>`}
 const dayTaskList=ds=>TASKS.filter(t=>inMod([t.mod])&&ownTask(t)&&!t.done&&storeOk(t.store)&&(t.due===ds||(ds>t.due&&occursOn(t,ds)))).sort(byTime);
-const taskChip=t=>`<span class="tchip" data-act="open-task" data-id="${t.id}" role="button" tabindex="0" title="${esc(t.title)}">✓ ${t.time?t.time+" ":""}${esc(t.title)}</span>`;
+const taskChip=(t,on)=>`<span class="tchip" data-act="open-task" data-id="${t.id}" data-on="${on}" role="button" tabindex="0" title="${esc(t.title)}">✓ ${t.time?t.time+" ":""}${esc(t.title)}</span>`;
 function calStep(dir){
   if(S.calView==="month"){S.month=new Date(S.month.getFullYear(),S.month.getMonth()+dir,1);return}
   S.sel=addDays(S.sel,dir*(S.calView==="week"?7:1));S.month=new Date(parse(S.sel).getFullYear(),parse(S.sel).getMonth(),1);
@@ -833,15 +837,15 @@ function viewCal(){
     for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const ds=iso(d);const list=byDay[ds]||[];
       if(i>=35&&d.getMonth()!==m)break;
       cells+=`<div class="cal-day ${d.getMonth()!==m?"out":""} ${ds===TODAY_ISO?"today":""} ${ds===S.sel?"sel":""}" data-act="sel-day" data-d="${ds}" data-drop-d="${ds}">
-        <div class="dnum"><b>${d.getDate()}</b></div>${S.mod==="cmp"?pChips(ds):S.mod==="prd"?prChips(ds):""}${list.slice(0,3).map(chipHtml).join("")}${list.length>3?`<span class="more">+${list.length-3} más</span>`:""}${(tk=>tk.slice(0,2).map(taskChip).join("")+(tk.length>2?`<span class="more">+${tk.length-2} tareas</span>`:""))(dayTaskList(ds))}</div>`}
+        <div class="dnum"><b>${d.getDate()}</b></div>${S.mod==="cmp"?pChips(ds):S.mod==="prd"?prChips(ds):""}${list.slice(0,3).map(chipHtml).join("")}${list.length>3?`<span class="more">+${list.length-3} más</span>`:""}${(tk=>tk.slice(0,2).map(t=>taskChip(t,ds)).join("")+(tk.length>2?`<span class="more">+${tk.length-2} tareas</span>`:""))(dayTaskList(ds))}</div>`}
     body=`<div class="cal-grid">${DAYS.map(d=>`<div class="cal-dow">${d}</div>`).join("")}${cells}</div>`;
   }else if(S.calView==="week"){
     body=`<div class="cal-grid week">${[0,1,2,3,4,5,6].map(i=>{const ds=addDays(wk0,i);const d=parse(ds);return `<div class="cal-dow ${ds===TODAY_ISO?"today-h":""}">${DAYS[i]} ${d.getDate()}</div>`}).join("")}
-      ${[0,1,2,3,4,5,6].map(i=>{const ds=addDays(wk0,i);const tk=dayTaskList(ds);return `<div class="cal-day wk ${ds===S.sel?"sel":""}" data-act="sel-day" data-d="${ds}" data-drop-d="${ds}">${(byDay[ds]||[]).map(chipHtml).join("")}${tk.map(taskChip).join("")}</div>`}).join("")}</div>`;
+      ${[0,1,2,3,4,5,6].map(i=>{const ds=addDays(wk0,i);const tk=dayTaskList(ds);return `<div class="cal-day wk ${ds===S.sel?"sel":""}" data-act="sel-day" data-d="${ds}" data-drop-d="${ds}">${(byDay[ds]||[]).map(chipHtml).join("")}${tk.map(t=>taskChip(t,ds)).join("")}</div>`}).join("")}</div>`;
   }else{
     const tk=dayTaskList(S.sel);const hours=[];for(let h=6;h<=21;h++)hours.push(String(h).padStart(2,"0"));
-    const at=h=>[...dayList.filter(e=>(e.time||"").slice(0,2)===h).map(chipHtml),...tk.filter(t=>(t.time||"").slice(0,2)===h).map(taskChip)].join("");
-    const noTime=[...dayList.filter(e=>!e.time).map(chipHtml),...tk.filter(t=>!t.time).map(taskChip)].join("");
+    const at=h=>[...dayList.filter(e=>(e.time||"").slice(0,2)===h).map(chipHtml),...tk.filter(t=>(t.time||"").slice(0,2)===h).map(t=>taskChip(t,S.sel))].join("");
+    const noTime=[...dayList.filter(e=>!e.time).map(chipHtml),...tk.filter(t=>!t.time).map(t=>taskChip(t,S.sel))].join("");
     body=`<div class="dayview">${noTime?`<div class="slot"><span class="hh">Sin hora</span><div class="slot-c">${noTime}</div></div>`:""}
       ${hours.map(h=>`<div class="slot" data-drop-d="${S.sel}" data-drop-h="${h}:00"><span class="hh">${h}:00</span><div class="slot-c">${at(h)}</div></div>`).join("")}</div>`;
   }
@@ -1031,12 +1035,12 @@ function finishRun(){
   if(isCount(tpl)){
     e.rows=RUN.rows.filter(r=>r.sku||r.name);
     const dif=e.rows.filter(r=>r.sys!==""&&r.fis!==""&&+r.fis!==+r.sys&&!adjOk(r));
-    if(dif.length&&RUN.adjTask){TASKS.unshift(TK(`Ajustar ${dif.length} referencia(s) con diferencia en el conteo`,e.store,RUN.adjUser,addDays(TODAY_ISO,PARAMS.tasks.countDays),e.mods[0],"Conteo "+fmtD(e.date),{evId:e.id}));made++}
+    if(dif.length&&RUN.adjTask){TASKS.unshift(TK(`Ajustar ${dif.length} referencia(s) con diferencia en el conteo`,e.store,RUN.adjUser,addDays(TODAY_ISO,PARAMS.tasks.countDays),e.mods[0],"Conteo "+fmtD(e.date),{evId:e.id,by:S.user.id,createdAt:TODAY_ISO}));made++}
   }else if(isVisit(tpl)){
     if(RUN.comp.on&&(!RUN.comp.name.trim()||!RUN.comp.cargo.trim()))return toast("Escribe el nombre y el cargo de quien acompañó la visita");
     e.checks=RUN.checks;e.obs=RUN.obs;e.companion=RUN.comp.on?{name:RUN.comp.name.trim(),cargo:RUN.comp.cargo.trim()}:null;
     const deal=DEALS.find(d=>d.client===e.store);const act={id:nid("a"),type:e.mtype==="Reunión"?"Reunión":"Visita",date:TODAY_ISO,by:e.assignee||S.user.id,text:(RUN.gnote.trim()||`${e.mtype||"Visita"} realizada · ${visitDone(e)} puntos revisados`)+(e.companion?` · acompañado por ${e.companion.name} (${e.companion.cargo})`:"")};
-    tpl.items.forEach(it=>{if(RUN.tasks[it.id]){TASKS.unshift(TK(it.t+(RUN.obs[it.id]?" — "+RUN.obs[it.id]:""),e.store,RUN.tasks[it.id],RUN.tdue[it.id]||addDays(TODAY_ISO,PARAMS.tasks.visitDays),"com",(e.mtype||"Visita")+" "+fmtD(e.date),{actRef:act.id,time:RUN.ttime[it.id]||"09:00",createdAt:TODAY_ISO}));made++}});
+    tpl.items.forEach(it=>{if(RUN.tasks[it.id]){TASKS.unshift(TK(it.t+(RUN.obs[it.id]?" — "+RUN.obs[it.id]:""),e.store,RUN.tasks[it.id],RUN.tdue[it.id]||addDays(TODAY_ISO,PARAMS.tasks.visitDays),"com",(e.mtype||"Visita")+" "+fmtD(e.date),{actRef:act.id,by:S.user.id,time:RUN.ttime[it.id]||"09:00",createdAt:TODAY_ISO}));made++}});
     if(deal){deal.acts.push(act);if(RUN.stage)moveDeal(deal,RUN.stage)}
   }else{
     if(RUN.aisles){e.parts={};e.partNames={};e.partResp={};RUN.aisles.forEach(a=>{e.parts[a.id]=subAns(RUN.answers,a.id);e.partNames[a.id]=a.name;e.partResp[a.id]=a.resp||""});
@@ -1047,7 +1051,7 @@ function finishRun(){
     Object.entries(RUN.answers).forEach(([k,v])=>{if(v!=="no"||!RUN.tasks[k])return;const [aid,qid]=k.includes("|")?k.split("|"):[null,k];const q=qs.find(x=>x.id===qid);if(!q)return;
       TASKS.unshift(TK((aid?`${e.partNames[aid]}: `:"")+q.t+(RUN.notes[k]?" — "+RUN.notes[k]:""),e.store,RUN.tasks[k],addDays(TODAY_ISO,PARAMS.tasks.visitDays),e.mods[0],(e.kind==="inspeccion"?"Inspección ":"Auditoría ")+fmtD(e.date),{createdAt:TODAY_ISO,by:S.user.id}));made++});
   }
-  RUN.extra.filter(x=>x.title.trim()).forEach(x=>{TASKS.unshift(TK(x.title.trim(),e.store,x.assignee,x.due||TODAY_ISO,e.mods[0],(isCount(tpl)?"Conteo ":isVisit(tpl)?(e.mtype||"Visita")+" ":"Auditoría ")+fmtD(e.date),{time:x.time||"",createdAt:TODAY_ISO,...(isCount(tpl)?{evId:e.id}:{})}));made++});
+  RUN.extra.filter(x=>x.title.trim()).forEach(x=>{TASKS.unshift(TK(x.title.trim(),e.store,x.assignee,x.due||TODAY_ISO,e.mods[0],(isCount(tpl)?"Conteo ":isVisit(tpl)?(e.mtype||"Visita")+" ":"Auditoría ")+fmtD(e.date),{time:x.time||"",by:S.user.id,createdAt:TODAY_ISO,...(isCount(tpl)?{evId:e.id}:{})}));made++});
   e.photos=RUN.photos;e.doneAt=e.doneAt||TODAY_ISO;
   if(wasDone)(e.log=e.log||[]).push({by:S.user.id,at:TODAY_ISO,text:isCount(tpl)?"Editó las cantidades del conteo":"Editó las respuestas de la auditoría"});
   if(RUN.gnote.trim()&&!isVisit(tpl))e.notes.push({by:S.user.id,at:TODAY_ISO,text:RUN.gnote.trim()});
@@ -1434,17 +1438,35 @@ function viewCountDay(){
 
 /* ---------- Tasks ---------- */
 // preview = a future repetition shown on the calendar; it can only be checked off on its current date
-function taskRow(t,preview){const late=!t.done&&t.due<TODAY_ISO&&!preview;const ppl=asg(t).map(userById);const rep=t.repeat&&t.repeat!=="never";
+/* who can delete a task: what an administrator assigned is only deleted by administrators; the rest, by whoever has it or created it.
+   Tasks without an author (automatic ones, or older than this record) count as assigned by an administrator. */
+function canDelTask(t){const u=S.user;if(isTop(u)||(t.by&&t.by===u.id))return true;const by=TEAM.find(x=>x.id===t.by);
+  if(isTop(by))return false;if(isAdminOf(u,t.mod))return true;
+  return!!by&&by.role==="user"&&asg(t).includes(u.id)}
+const TRASH='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+function askDelTask(t,on){if(!canDelTask(t))return toast("Esta tarea la asignó un administrador: solo él puede eliminarla");
+  const rep=!t.done&&t.repeat&&t.repeat!=="never";if(!rep||!on||!occursOn(t,on))on=t.due;const b=(m,l,c)=>`<button class="btn ${c||""}" data-act="task-del-ok" data-id="${t.id}" data-on="${on}" data-m="${m}">${l}</button>`;
+  sheet(`<div class="sheet-h"><div><div class="eyebrow">Eliminar tarea</div><h2>${esc(t.title)}</h2><div class="muted" style="font-size:13px">${esc(asg(t).map(x=>userById(x).name).join(", "))} · ${esc(t.store)} · ${rep?"↻ "+esc(repeatLabel(t)):fmtD(t.due)}</div></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
+   ${rep?`<p style="margin:0">Esta tarea se repite. ¿Qué quieres eliminar?</p><div style="display:grid;gap:8px">${b("one",`Solo la del ${fmtD(on)}`)}${b("all",`Todas desde el ${fmtD(on)} en adelante`)}</div><p class="muted" style="margin:0;font-size:13px">Las que ya se hicieron se conservan en el historial.</p>`
+     :'<p style="margin:0">¿Seguro que quieres eliminarla? No se puede deshacer.</p>'}
+   <div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancelar</button>${rep?"":b("task","Eliminar","primary")}</div>`)}
+function delTask(t,on,m){if(!canDelTask(t))return;const log=x=>(t.log=t.log||[]).push({at:TODAY_ISO,by:S.user.id,text:x});let msg="Tarea eliminada";
+  if(m==="task")TASKS.splice(TASKS.indexOf(t),1);
+  else if(m==="one"){log(`Eliminó solo la del ${fmtD(on)}`);msg=`Eliminada solo la del ${fmtD(on)}`;
+    if(on===t.due){const nx=nextOpen(t,t.due);if(nx)t.due=nx;else endSeries(t)}else(t.skip=t.skip||[]).push(on)}
+  else{log(`Eliminó las repeticiones desde el ${fmtD(on)}`);msg=`Eliminadas desde el ${fmtD(on)} en adelante`;if(on<=t.due)endSeries(t);else t.until=addDays(on,-1)}
+  closeSheet();renderApp();toast(msg)}
+function taskRow(t,preview){const on=preview?S.sel:t.due;const late=!t.done&&t.due<TODAY_ISO&&!preview;const ppl=asg(t).map(userById);const rep=t.repeat&&t.repeat!=="never";
   return `<div class="task trow ${t.done?"done":""}"><input type="checkbox" id="tk${t.id}${preview?"p":""}" data-act="toggle-task" data-id="${t.id}" ${t.done?"checked":""} ${preview?"disabled":""} aria-label="Marcar completada">
-   <div style="min-width:0;cursor:pointer" data-act="open-task" data-id="${t.id}" role="button" tabindex="0" title="Abrir la tarea"><div class="tt">${t.time?`<span class="hr">${t.time}</span> `:""}${esc(t.title)}</div><div class="muted" style="font-size:12px">${esc(ppl.map(u=>u.name).join(", "))} · ${esc(t.store)}${rep?` · <span style="color:var(--accent);font-weight:600">↻ ${esc(repeatLabel(t))}</span>`:` · ${esc(t.from||"")}`}${(t.reprog||[]).length?` · reprogramada ${t.reprog.length} vez/veces`:""}</div></div>
-   <div class="row" style="gap:6px;flex-wrap:nowrap">${!t.done&&!preview?`<button class="icon-btn" data-act="task-resched" data-id="${t.id}" title="Reprogramar" aria-label="Reprogramar tarea"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>`:""}
+   <div style="min-width:0;cursor:pointer" data-act="open-task" data-id="${t.id}" data-on="${on}" role="button" tabindex="0" title="Abrir la tarea"><div class="tt">${t.time?`<span class="hr">${t.time}</span> `:""}${esc(t.title)}</div><div class="muted" style="font-size:12px">${esc(ppl.map(u=>u.name).join(", "))} · ${esc(t.store)}${rep?` · <span style="color:var(--accent);font-weight:600">↻ ${esc(repeatLabel(t))}</span>`:` · ${esc(t.from||"")}`}${(t.reprog||[]).length?` · reprogramada ${t.reprog.length} vez/veces`:""}</div></div>
+   <div class="row" style="gap:6px;flex-wrap:nowrap">${!t.done&&!preview?`<button class="icon-btn" data-act="task-resched" data-id="${t.id}" title="Reprogramar" aria-label="Reprogramar tarea"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>`:""}${canDelTask(t)?`<button class="icon-btn" data-act="task-del" data-id="${t.id}" data-on="${on}" title="Eliminar" aria-label="Eliminar tarea">${TRASH}</button>`:""}
    <span class="pill ${t.done?"g":late?"r":"n"}">${t.done?(t.doneAt>t.due?"Hecha tarde":"Hecha"):preview?"Repetición":late?`Vencida ${fmtD(t.due).replace(" 2026","")} · −${daysBetween(t.due,TODAY_ISO)*EVAL.dayPenalty} pts`:fmtD(t.due).replace(" 2026","")}</span>
    <span class="avs">${ppl.slice(0,3).map(u=>`<span class="av" title="${esc(u.name)}">${initials(u.name)}</span>`).join("")}${ppl.length>3?`<span class="av">+${ppl.length-3}</span>`:""}</span></div></div>`}
 /* completing a task: repetitions move to the next date; late completion records a novedad for each person */
 function completeTask(t){
   const late=TODAY_ISO>t.due,ppl=asg(t);
   if(late)ppl.forEach(p=>INCIDENTS.unshift({id:nid("n"),person:p,type:"Tarea hecha tarde",date:TODAY_ISO,store:t.store,text:`${t.title} (vencía el ${fmtD(t.due)})`,by:S.user.id,mod:t.mod}));
-  if(t.repeat&&t.repeat!=="never"){t.history.push({due:t.due,at:TODAY_ISO});t.due=nextDue(t,t.due);toast(`Hecha${late?" tarde":""} · próxima: ${fmtD(t.due)}`)}
+  if(t.repeat&&t.repeat!=="never"){t.history.push({due:t.due,at:TODAY_ISO});const nx=nextOpen(t,t.due);if(nx){t.due=nx;toast(`Hecha${late?" tarde":""} · próxima: ${fmtD(t.due)}`)}else{endSeries(t);toast("Tarea completada · era la última repetición")}}
   else{t.done=true;t.doneAt=TODAY_ISO;toast(late?`Hecha tarde · recupera ${EVAL.lateRecover} punto y queda la novedad`:"Tarea completada")}
 }
 function reschedTask(t){
@@ -1466,9 +1488,9 @@ function viewTasks(){
 /* people of my area for the task filter: Gerencia sees everyone; an area leader only the people of his module */
 function taskPeople(){const m=S.mod;const us=activeTeam().filter(u=>m==="ger"||u.mods.includes(m));
   const nm=m==="com"?[]:(m==="ger"?NOMINA:myPeople()).filter(p=>!TEAM.some(u=>u.id===p.id));return[...us,...nm].sort((a,b)=>a.name.localeCompare(b.name,"es"))}
-/* a task opens to be read; whoever created it and the leaders can edit it; Gerencia and the Superusuario can delete it */
+/* a task opens to be read; whoever created it and the leaders can edit it; canDelTask says who can delete it */
 const canEditTask=t=>isAdmin()||(t.by&&t.by===S.user.id);
-function openTask(id){const t=TASKS.find(x=>x.id===id);if(!t)return;const ed=canEditTask(t),ppl=asg(t).map(userById);
+function openTask(id,on){const t=TASKS.find(x=>x.id===id);if(!t)return;const del=canDelTask(t),ed=canEditTask(t),ppl=asg(t).map(userById);
   sheet(`<div class="sheet-h"><div><div class="eyebrow">Tarea · ${t.done?"Completada":t.due<TODAY_ISO?"Vencida":"Pendiente"}${t.from?" · "+esc(t.from):""}</div><h2>${esc(t.title)}</h2>
      <div class="muted" style="font-size:13px">${esc(ppl.map(u=>u.name).join(", "))} · ${esc(t.store)} · ${fmtD(t.due)}${t.time?" "+t.time:""}${t.by?" · creada por "+esc(userById(t.by).name):""}</div></div><button class="icon-btn" data-act="close" aria-label="Cerrar">✕</button></div>
    ${ed?`<form id="f" data-k="task-edit" data-id="${t.id}" style="display:grid;gap:12px">
@@ -1476,14 +1498,15 @@ function openTask(id){const t=TASKS.find(x=>x.id===id);if(!t)return;const ed=can
      <div class="field"><label>Responsables</label>${assignBox(asg(t))}</div>
      <div class="grid2"><div class="field"><label for="te-date">Fecha</label><input type="date" id="te-date" value="${t.due}"></div><div class="field"><label for="te-time">Hora</label><input type="time" id="te-time" value="${t.time||""}"></div>
       <div class="field"><label for="te-rep">Repetir</label><select id="te-rep">${Object.entries(REPEAT).filter(([k])=>k!=="custom"||t.repeat==="custom").map(([k,l])=>`<option value="${k}" ${k===(t.repeat||"never")?"selected":""}>${k==="custom"?repeatLabel(t):l}</option>`).join("")}</select></div></div>
-     <div class="row" style="justify-content:flex-end">${isTop(S.user)?`<button type="button" class="btn" data-act="task-del" data-id="${t.id}" style="color:var(--r);margin-right:auto">Eliminar</button>`:""}<button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary" type="submit">Guardar cambios</button></div></form>`
-    :`<div class="lock">Solo quien creó la tarea o un administrador puede editarla. Puedes marcarla como hecha desde la lista.</div>${isTop(S.user)?`<div class="row" style="justify-content:flex-end"><button class="btn" data-act="task-del" data-id="${t.id}" style="color:var(--r)">Eliminar</button></div>`:""}`}
+     <div class="row" style="justify-content:flex-end">${del?`<button type="button" class="btn" data-act="task-del" data-id="${t.id}" data-on="${on||""}" style="color:var(--r);margin-right:auto">Eliminar</button>`:""}<button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary" type="submit">Guardar cambios</button></div></form>`
+    :`<div class="lock">Solo quien creó la tarea o un administrador puede editarla. Puedes marcarla como hecha desde la lista.${del?"":" La asignó un administrador: solo él puede eliminarla."}</div>${del?`<div class="row" style="justify-content:flex-end"><button class="btn" data-act="task-del" data-id="${t.id}" data-on="${on||""}" style="color:var(--r)">Eliminar</button></div>`:""}`}
    ${(t.log||[]).length?`<div><div class="eyebrow" style="margin-bottom:4px">Historial</div>${t.log.map(l=>`<div class="muted" style="font-size:13px">${fmtD(l.at)} · ${esc(userById(l.by).name)} · ${esc(l.text)}</div>`).join("")}</div>`:""}`)}
 function saveTask(f){const t=TASKS.find(x=>x.id===f.dataset.id),g=id=>document.getElementById(id).value;if(!canEditTask(t))return;
   const title=g("te-title").trim(),who=[...f.querySelectorAll("input[name=asg]:checked")].map(x=>x.value),due=g("te-date"),time=g("te-time"),rep=g("te-rep");
   if(!title)return toast("Escribe la tarea");if(!who.length)return toast("Elige al menos una persona");if(!due)return toast("Elige la fecha");
   const ch=[];if(title!==t.title)ch.push(`título: ${t.title} → ${title}`);if(asg(t).join()!==who.join())ch.push(`responsables: ${asg(t).map(x=>userById(x).name).join(", ")} → ${who.map(x=>userById(x).name).join(", ")}`);
   if(due!==t.due){ch.push(`fecha: ${fmtS(t.due)} → ${fmtS(due)}`);if(!t.done)(t.reprog=t.reprog||[]).push({from:t.due,to:due,at:TODAY_ISO})}if((t.time||"")!==time)ch.push(`hora: ${t.time||"—"} → ${time||"—"}`);if((t.repeat||"never")!==rep)ch.push(`repetición: ${REPEAT[t.repeat||"never"]} → ${REPEAT[rep]}`);
+  if((t.repeat||"never")!==rep||(t.until&&due>t.until)){delete t.until;delete t.skip}
   Object.assign(t,{title,assignees:who,assignee:who[0],due,time,repeat:rep});if(ch.length)(t.log=t.log||[]).push({at:TODAY_ISO,by:S.user.id,text:"Editó · "+ch.join(" · ")});
   closeSheet();renderApp();toast(ch.length?"Tarea actualizada":"Sin cambios")}
 /* ---------- Templates (audit builder) ---------- */
@@ -2643,8 +2666,9 @@ document.addEventListener("click",ev=>{
    case"add-ev-note":{const e=EVENTS.find(x=>x.id===el.dataset.id);const t=document.getElementById("ev-note").value.trim();if(t){e.notes.push({by:S.user.id,at:TODAY_ISO,text:t});openEvent(e.id);toast("Nota guardada")}break}
    case"ans":RUN.answers[el.dataset.q]=el.dataset.v;if(el.dataset.v==="no"&&RUN.tasks[el.dataset.q]===undefined)RUN.tasks[el.dataset.q]=runDefResp();{const y=document.getElementById("main").scrollTop;renderView();document.getElementById("main").scrollTop=y}break;
    case"run-aisle":RUN.cur=el.dataset.a;renderView();document.getElementById("main").scrollTop=0;break;
-   case"open-task":{if(ev.target.closest('input[type=checkbox]'))break;closeSheet();openTask(el.dataset.id);break}
-   case"task-del":{const t=TASKS.find(x=>x.id===el.dataset.id);if(!isTop(S.user)||!confirm(`¿Eliminar la tarea “${t.title}”? No se puede deshacer.`))break;TASKS.splice(TASKS.indexOf(t),1);closeSheet();renderApp();toast("Tarea eliminada");break}
+   case"open-task":{if(ev.target.closest('input[type=checkbox]'))break;closeSheet();openTask(el.dataset.id,el.dataset.on);break}
+   case"task-del":{const t=TASKS.find(x=>x.id===el.dataset.id);if(t)askDelTask(t,el.dataset.on);break}
+   case"task-del-ok":{const t=TASKS.find(x=>x.id===el.dataset.id);if(t)delTask(t,el.dataset.on,el.dataset.m);else closeSheet();break}
    case"ev-del":{const e=EVENTS.find(x=>x.id===el.dataset.id);if(!isTop(S.user)||!confirm(`¿Eliminar ${isVisit(tplById(e.tpl))?"la visita":"la auditoría"} de ${e.store} del ${fmtD(e.date)}? No se puede deshacer.`))break;
      if(typeof outlookDelete==="function")outlookDelete(e);EVENTS.splice(EVENTS.indexOf(e),1);closeSheet();renderApp();toast("Eliminada");break}
    case"cal-status":openStatusList(el.dataset.k);break;
@@ -3038,7 +3062,7 @@ async function pullOthers(){
 }
 function softRender(){if(document.querySelector(".sheet")||String(document.activeElement?.dataset?.act||"").startsWith("aj-")||S.view==="run"||document.getElementById("app").hidden)return;QUIET=true;try{renderApp()}finally{QUIET=false}}
 function refreshSync(){const box=document.getElementById("sync-box");if(box)box.outerHTML=syncBox()}
-const APP_VERSION="3.13";
+const APP_VERSION="3.14";
 function syncBox(){
   if(!ACCOUNT)return `<div id="sync-box" class="sync" style="padding:0 12px"><span>Sin conectar</span></div>`;
   return `<div id="sync-box" class="sync" style="padding:0 12px;display:grid;gap:6px">
